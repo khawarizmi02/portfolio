@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import type { Condition } from "./useKLWeather";
 import { buildSouth } from "./southScene";
+import { loadLandmark } from "./landmark";
 
 // hero      – the original framing beside the headline
 // panorama  – wide, low strip for the footer, showing KLIA and Sepang instead of the city centre
@@ -25,48 +26,6 @@ function cssColor(varName: string) {
 }
 
 /* ── geometry ── */
-// Petronas floor plan: two overlaid squares → 8-point star, extruded into one tier.
-function starTier(r: number, h: number) {
-  const shape = new THREE.Shape();
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    const rr = i % 2 === 0 ? r : r * 0.8;
-    const x = Math.cos(a) * rr,
-      y = Math.sin(a) * rr;
-    if (i === 0) shape.moveTo(x, y);
-    else shape.lineTo(x, y);
-  }
-  const g = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
-  g.rotateX(-Math.PI / 2);
-  return g;
-}
-
-function petronasTower(mat: THREE.Material, tipMat: THREE.Material) {
-  const tower = new THREE.Group();
-  const tiers = [
-    [0.55, 1.6],
-    [0.5, 0.9],
-    [0.45, 0.6],
-    [0.4, 0.45],
-    [0.34, 0.35],
-    [0.27, 0.3],
-    [0.2, 0.25],
-    [0.13, 0.25],
-  ];
-  let y = 0;
-  for (const [r, h] of tiers) {
-    const m = new THREE.Mesh(starTier(r, h), mat);
-    m.position.y = y;
-    tower.add(m);
-    y += h;
-  }
-  const spire = new THREE.Mesh(new THREE.ConeGeometry(0.045, 1.2, 6), tipMat);
-  spire.position.y = y + 0.6;
-  tower.add(spire);
-  tower.userData.tip = new THREE.Vector3(0, y + 1.2, 0);
-  return tower;
-}
-
 function menaraKL(mat: THREE.Material, shaftMat: THREE.Material, podMat: THREE.Material, tipMat: THREE.Material) {
   const g = new THREE.Group();
   const hill = new THREE.Mesh(new THREE.SphereGeometry(1.3, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat);
@@ -364,6 +323,9 @@ export default function Skyline({ cond, isDay, view = "hero" }: { cond: Conditio
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    // hidden until the landmarks have loaded, then faded in
+    renderer.domElement.style.opacity = "0";
+    renderer.domElement.style.transition = "opacity 0.6s ease";
     el.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -389,21 +351,17 @@ export default function Skyline({ cond, isDay, view = "hero" }: { cond: Conditio
     });
     const groundMat = new THREE.MeshStandardMaterial({ roughness: 1 });
 
-    // landmarks
-    const twinL = petronasTower(steelMat, tipMat);
-    const twinR = petronasTower(steelMat, tipMat);
-    twinL.position.x = -0.85;
-    twinR.position.x = 0.85;
-    const bridge = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.1, 0.18), steelMat);
-    bridge.position.y = 2.25;
-    const legs = [-1, 1].map((s) => {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.0, 4), steelMat);
-      leg.position.set(s * 0.32, 1.85, 0);
-      leg.rotation.z = s * 0.75;
-      return leg;
-    });
+    // landmarks. Those modelled in Sculta load as .glb; the canvas stays hidden until they're in (see fade-in below).
+    const landmarkLoads: Promise<unknown>[] = [];
+    // Petronas Twin Towers: modelled in metres, 452 m to the tip → 5.9 units, keeping Merdeka 118 about 1.5× taller
+    const PETRONAS_SCALE = 5.9 / 452;
+    const klccLightsMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.3, metalness: 0.2 });
     const klcc = new THREE.Group();
-    klcc.add(twinL, twinR, bridge, ...legs);
+    // lightning target: the east tower's needle (moved onto the model's own anchor once it loads)
+    const twinR = new THREE.Object3D();
+    twinR.position.set(0.68, 5.9, 0);
+    twinR.userData.tip = new THREE.Vector3();
+    klcc.add(twinR);
     const klShaftMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.6 });
     const klPodMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.4, metalness: 0.3 });
     const menara = menaraKL(bodyMat, klShaftMat, klPodMat, tipMat);
@@ -440,17 +398,34 @@ export default function Skyline({ cond, isDay, view = "hero" }: { cond: Conditio
       glowSprite(new THREE.Color("#cfe2ff"), 1.4),
       glowSprite(new THREE.Color("#ffd9a0"), 1.2),
     ];
-    glows[0].position.set(-0.85, 4.9, 0.1);
-    glows[1].position.set(0.85, 4.9, 0.1);
     glows[2].position.set(3.6, 4.15, -2.1);
     merdeka.updateMatrixWorld();
     sas.updateMatrixWorld();
     glows[3].position.copy(merdeka.localToWorld(merdeka.userData.crown.clone()));
     glows[4].position.copy(sas.localToWorld(new THREE.Vector3(0, 1.9, 0.3)));
+    let disposed = false;
+    if (!south)
+      landmarkLoads.push(
+        loadLandmark("/models/petronas.glb", PETRONAS_SCALE, { steel: steelMat, lights: klccLightsMat, tip: tipMat }).then(
+          ({ group, anchors }) => {
+            if (disposed) return;
+            klcc.add(group);
+            // klcc sits at the origin, so the anchors are already in world space
+            glows[0].position.copy(anchors.crown_L);
+            glows[1].position.copy(anchors.crown_R);
+            twinR.position.copy(anchors.tip_R);
+          },
+        ),
+      );
     if (south) glows.splice(0, glows.length, ...south.glows);
+    // show the scene once every landmark is in; a failed load still reveals the rest of the city
+    Promise.allSettled(landmarkLoads).then((results) => {
+      if (disposed) return;
+      results.forEach((r) => r.status === "rejected" && console.warn("landmark failed to load", r.reason));
+      renderer.domElement.style.opacity = "1";
+    });
     // dev only: sliders for the hand-placed pieces of the footer scene (lil-gui loads on demand)
     let gui: { destroy(): void } | null = null;
-    let disposed = false;
     if (south && import.meta.env.DEV)
       import("lil-gui").then(({ default: GUI }) => {
         if (disposed) return;
@@ -598,6 +573,10 @@ export default function Skyline({ cond, isDay, view = "hero" }: { cond: Conditio
       const k = c === "haze" ? 1.7 : 1;
       bodyMat.color.copy(bg.clone().lerp(text, 0.28 * k));
       steelMat.color.copy(bg.clone().lerp(text, Math.min(0.62 * k, 0.8)));
+      // Petronas: steel bands and ledges over a glass core that lights up after dark
+      klccLightsMat.color.copy(bg.clone().lerp(text, 0.42 * k).lerp(new THREE.Color("#8fb4d8"), 0.2));
+      klccLightsMat.emissive.set("#eef2ff");
+      klccLightsMat.emissiveIntensity = state.windows * 0.85;
       glassMat.color.copy(bg.clone().lerp(text, 0.5 * k).lerp(new THREE.Color("#8fb4d8"), 0.25));
       klShaftMat.color.copy(bg.clone().lerp(text, 0.32 * k));
       klPodMat.color.copy(bg.clone().lerp(text, 0.5 * k));
@@ -607,7 +586,6 @@ export default function Skyline({ cond, isDay, view = "hero" }: { cond: Conditio
       tipMat.color.copy(accent);
       tipMat.emissive.copy(accent);
       tipMat.emissiveIntensity = day ? 0.15 : 1.2;
-      // Petronas glows silver at night
       // night: Petronas glows silver, Menara KL's pod lights up, Merdeka's glass catches a cool glow
       steelMat.emissive.set("#dfe7ff");
       steelMat.emissiveIntensity = day ? 0 : 0.55;
