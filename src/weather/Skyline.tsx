@@ -28,30 +28,15 @@ function cssColor(varName: string) {
 /* ── geometry ── */
 // Merdeka 118's model is turned in plan; this faces it the way it's seen from Dataran Merdeka (radians about Y)
 const MERDEKA_TURN = 0;
-function menaraKL(mat: THREE.Material, shaftMat: THREE.Material, podMat: THREE.Material, tipMat: THREE.Material) {
+// Menara KL stands on Bukit Nanas. The hill stays in code; the tower is a Sculta model loaded onto its top.
+const NANAS_TOP = 0.42;
+function bukitNanas(mat: THREE.Material) {
   const g = new THREE.Group();
   const hill = new THREE.Mesh(new THREE.SphereGeometry(1.3, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat);
   hill.scale.y = 0.35;
   g.add(hill);
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.17, 3.6, 10), shaftMat);
-  shaft.position.y = 0.4 + 1.8;
-  g.add(shaft);
-  const profile = [
-    [0.1, 0],
-    [0.28, 0.08],
-    [0.42, 0.25],
-    [0.44, 0.38],
-    [0.34, 0.5],
-    [0.16, 0.6],
-    [0.1, 0.62],
-  ].map(([x, y]) => new THREE.Vector2(x, y));
-  const pod = new THREE.Mesh(new THREE.LatheGeometry(profile, 14), podMat);
-  pod.position.y = 3.85;
-  g.add(pod);
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.035, 1.5, 5), tipMat);
-  mast.position.y = 4.47 + 0.75;
-  g.add(mast);
-  g.userData.tip = new THREE.Vector3(0, 5.97, 0);
+  // lightning target (moved onto the model's own anchor once it loads)
+  g.userData.tip = new THREE.Vector3(0, 5.9, 0);
   return g;
 }
 
@@ -302,9 +287,12 @@ export default function Skyline({ cond, isDay, view = "hero" }: { cond: Conditio
     twinR.position.set(0.68, 5.9, 0);
     twinR.userData.tip = new THREE.Vector3();
     klcc.add(twinR);
+    // Menara KL: white shaft and pod rims, a terracotta flare under the pod, dark glass bands that light up at night
     const klShaftMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.6 });
-    const klPodMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.4, metalness: 0.3 });
-    const menara = menaraKL(bodyMat, klShaftMat, klPodMat, tipMat);
+    const klPodMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.4, metalness: 0.2 });
+    const klFlareMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.7 });
+    const klGlassMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.3, metalness: 0.3 });
+    const menara = bukitNanas(bodyMat);
     menara.position.set(3.6, 0, -2.2);
     // Merdeka 118: a faceted glass shell with neon bars along its folds. The bars are open-ended, so the materials
     // draw both sides.
@@ -361,6 +349,20 @@ export default function Skyline({ cond, isDay, view = "hero" }: { cond: Conditio
             twinR.position.copy(anchors.tip_R);
           },
         ),
+        loadLandmark("/models/menara_kl.glb", METRES, {
+          concrete: klShaftMat,
+          pod: klPodMat,
+          flare: klFlareMat,
+          lights: klGlassMat,
+          tip: tipMat,
+        }).then(({ group, anchors }) => {
+          if (disposed) return;
+          group.position.y = NANAS_TOP;
+          menara.add(group);
+          menara.userData.tip = anchors.tip.clone().add(group.position);
+          menara.updateMatrixWorld();
+          glows[2].position.copy(menara.localToWorld(anchors.crown.clone().add(group.position)));
+        }),
         loadLandmark("/models/merdeka118.glb", METRES, { glass: glassMat, lights: merdekaNeonMat, tip: tipMat }).then(
           ({ group, anchors }) => {
             if (disposed) return;
@@ -532,8 +534,10 @@ export default function Skyline({ cond, isDay, view = "hero" }: { cond: Conditio
       klccLightsMat.emissive.set("#eef2ff");
       klccLightsMat.emissiveIntensity = state.windows * 0.85;
       glassMat.color.copy(bg.clone().lerp(text, 0.5 * k).lerp(new THREE.Color("#8fb4d8"), 0.25));
-      klShaftMat.color.copy(bg.clone().lerp(text, 0.32 * k));
-      klPodMat.color.copy(bg.clone().lerp(text, 0.5 * k));
+      klShaftMat.color.copy(bg.clone().lerp(text, 0.3 * k).lerp(new THREE.Color("#f2f2ef"), 0.15));
+      klPodMat.color.copy(bg.clone().lerp(text, 0.38 * k).lerp(new THREE.Color("#f2f2ef"), 0.15));
+      klFlareMat.color.copy(bg.clone().lerp(text, 0.35 * k).lerp(new THREE.Color("#c8724f"), 0.7));
+      klGlassMat.color.copy(text.clone().lerp(new THREE.Color("#2a3340"), 0.4));
       fillerMat.color.copy(bg.clone().lerp(text, 0.18 * k));
       fillerMat.emissiveIntensity = state.windows * 1.4;
       fillerMat.emissive.copy(accent.clone().lerp(new THREE.Color("#ffd9a0"), 0.6));
@@ -545,8 +549,10 @@ export default function Skyline({ cond, isDay, view = "hero" }: { cond: Conditio
       steelMat.emissiveIntensity = day ? 0 : 0.55;
       klShaftMat.emissive.set("#cdd6ff");
       klShaftMat.emissiveIntensity = day ? 0 : 0.25;
-      klPodMat.emissive.copy(accent.clone().lerp(new THREE.Color("#b8c4ff"), 0.55));
-      klPodMat.emissiveIntensity = day ? 0 : 1.1;
+      klPodMat.emissive.set("#cdd6ff");
+      klPodMat.emissiveIntensity = day ? 0 : 0.3;
+      klGlassMat.emissive.copy(accent.clone().lerp(new THREE.Color("#b8c4ff"), 0.55));
+      klGlassMat.emissiveIntensity = state.windows * 1.5;
       glassMat.emissive.set("#a9c8f0");
       glassMat.emissiveIntensity = day ? 0 : 0.2;
       // Merdeka's fold lines: pale seams by day, a neon grid after dark

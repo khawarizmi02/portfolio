@@ -1,0 +1,47 @@
+# Menara KL, in metres, Z-up (Sculta's glTF export turns it Y-up). 421 m from the foot of the tower to the tip of
+# the antenna. Bukit Nanas, the hill it stands on, stays in the page's code; this is the tower alone.
+#
+# Rebuild: run this script in Sculta, export every part (scene: true) to public/models/menara_kl.glb, then
+#   python3 models/slim-glb.py public/models/menara_kl.glb
+#
+# Material slots are placeholders. The page recolours them from the live palette:
+#   concrete – the white shaft and its entrance skirt
+#   flare    – the terracotta flare where the shaft opens out under the pod
+#   pod      – the pod's white rims, the observation deck, the drum and platforms above it
+#   lights   – the pod's dark glass bands between the rims; lit after dark
+#   tip      – the red-and-white antenna
+#   anchor   – tiny markers for the night glows; the loader reads their positions and drops the meshes
+
+def concrete(m) = m | mat("concrete", color=(0.93, 0.93, 0.92), roughness=0.8)
+def podmat(m) = m | mat("pod", color=(0.95, 0.95, 0.95), roughness=0.5)
+def flaremat(m) = m | mat("flare", color=(0.85, 0.5, 0.38), roughness=0.7)
+def glassmat(m) = m | mat("lights", color=(0.18, 0.2, 0.24), roughness=0.3)
+def tipmat(m) = m | mat("tip", color=(0.8, 0.25, 0.2), metallic=0.4, roughness=0.4)
+
+# shaft: nearly straight, 17 m across at the foot, with a flared skirt for the entrance
+shaft = concrete(cone(8.5, 7, 262, segs=12, z0=0))
+skirt = concrete(cone(14, 9.2, 10, segs=12, z0=0))
+# the flare opens out of the shaft like a lotus to carry the pod
+flare = flaremat(revolve([(0, 261), (7, 261), (7.4, 266), (9.5, 270.5), (13, 274), (15.4, 276), (0, 276)], segs=12))
+
+# pod, 276–316.5 m: an upside-down stepped cone, white rims with dark glass bands set back between them, widening
+# from 31 m across at the bottom to 50 m at the top. R(z) is the cone's radius at height z.
+def R(z) = 15 + 0.3 * (z - 276)
+rims = podmat([cone(R(z) + 0.4, R(z + 2) + 0.4, 2, segs=20, z0=z) for z in [276, 283.5, 291, 298.5, 306]])
+bands = glassmat([cone(R(z + 2) - 0.6, R(z + 7.5) - 0.6, 5.5, segs=20, z0=z + 2) for z in [276, 283.5, 291, 298.5]])
+# observation deck on top, set back a little, under a white rim
+deck = podmat(cone(22.6, 22.2, 7, segs=20, z0=308))
+deck_rim = podmat(cone(23.4, 23.4, 1.5, segs=20, z0=315))
+
+# above the pod: a narrow drum carrying two platforms, then the lattice antenna (as a slim square pyramid)
+drum = podmat(cone(8, 7, 24, segs=12, z0=316.5))
+disc_low = podmat(cyl(10.5, 1.5, segs=16, at=(0, 0, 330)))
+disc_high = podmat(cyl(9.5, 1.5, segs=16, at=(0, 0, 337)))
+mast = tipmat(cone(4, 1.2, 60, segs=4, z0=340.5))
+needle = tipmat(cone(1.2, 0.2, 20.5, segs=4, z0=400.5))
+
+# glow anchors (crown = the middle of the pod, tip = top of the antenna)
+anchor_crown = box(0.5, 0.5, 0.5, at=(0, 0, 292)) | mat("anchor")
+anchor_tip = box(0.5, 0.5, 0.5, at=(0, 0, 421)) | mat("anchor")
+# each node's origin at its own centre, so an anchor's node position is the point itself
+pivot("center")
