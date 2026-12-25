@@ -16,6 +16,10 @@ _Avoid_: south scene, panorama
 The scene in the Stack section: a four-floor building where each floor is a layer of the stack (Infra, Data, API, Interface), and a crane that stands for how the work gets built.
 _Avoid_: stack object, slabs, exploded layers
 
+**Door demo**:
+The scene beside ACTiV in the Work section: staff queue at a face reader, and the door opens only for those with access. Clicking a person, or their switch below, gives or removes their access.
+_Avoid_: door animation, turnstile
+
 ## Models
 
 **Landmark**:

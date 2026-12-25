@@ -6,6 +6,7 @@ import { CardGlass } from "./weather/CardGlass";
 import { use3D } from "./prototype/Options3D";
 import { DepthPortrait, FlipCard, Tilt } from "./three/Css3D";
 import { StackSection } from "./StackSection";
+import { DoorDemo } from "./DoorDemo";
 
 const DeviceScene = lazy(() => import("./three/DeviceScene"));
 const Skyline = lazy(() => import("./weather/Skyline"));
@@ -329,6 +330,27 @@ function App(): React.ReactElement {
                 <span className="tag tag-accent">Go</span>
                 <span className="tag tag-neutral">PostgreSQL</span>
                 <span className="tag tag-neutral">HTML · JS · CSS</span>
+              </div>
+            </div>
+          </div>
+
+          <div ref={reveal} className="kj-split kj-split-work-flip" style={{ gap: 40, alignItems: "center", marginBottom: 56 }}>
+            <DoorDemo />
+            <div style={{ display: "flex", flexDirection: "column", gap: 14, alignItems: "flex-start" }}>
+              <span style={{ fontSize: 11, letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--color-accent)" }}>
+                Featured · Access, attendance, visitors
+              </span>
+              <h3 style={{ fontSize: 30, margin: 0 }}>ACTiV</h3>
+              <p style={{ color: "var(--color-neutral-400)", lineHeight: 1.65, margin: 0 }}>
+                Access control, attendance and visitor management in one web portal. I'm the lead developer. I've built
+                how admins share permissions safely, how staff get or lose access at face readers and doors, and how fire
+                alarm signals show up in the portal.
+              </p>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                <span className="tag tag-accent">Go</span>
+                <span className="tag tag-neutral">SQL Server</span>
+                <span className="tag tag-neutral">HTML · JS · CSS</span>
+                <span className="tag tag-outline">In development</span>
               </div>
             </div>
           </div>

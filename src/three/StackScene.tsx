@@ -5,9 +5,8 @@
 // Loaded lazily with three.js.
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
-import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { clamp01, cssColor, ease, useScene } from "./mount";
+import { add, bake, box, cyl, group, soft, type Mat } from "./parts";
 import { FLOORS, LAYER_LABEL, type FloorKey, type LayerKey } from "./layers";
 import { useWeather } from "../weather/WeatherProvider";
 
@@ -28,47 +27,8 @@ const CRANE_H = 5.75;
 const HOOK_REST = 0.75; // rope length when idle
 const BUILD_SECONDS = 4.5; // shortest time the four floors take to go up, however fast the page is scrolled
 
-type Mat = THREE.MeshStandardMaterial;
 // plate: floor slabs and ground · main: the part's own colour · deep: its shade · pale: its tint · lit: glows at night
 type Kit = Record<"plate" | "main" | "deep" | "pale" | "lit", Mat>;
-
-function add(p: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0) {
-  const m = new THREE.Mesh(geo, mat);
-  m.position.set(x, y, z);
-  p.add(m);
-  return m;
-}
-const box = (p: THREE.Object3D, mat: Mat, w: number, h: number, d: number, x = 0, y = 0, z = 0) =>
-  add(p, new THREE.BoxGeometry(w, h, d), mat, x, y, z);
-const soft = (p: THREE.Object3D, mat: Mat, w: number, h: number, d: number, x: number, y: number, z: number, r = 0.05) =>
-  add(p, new RoundedBoxGeometry(w, h, d, 2, r), mat, x, y, z);
-const cyl = (p: THREE.Object3D, mat: Mat, r: number, h: number, x = 0, y = 0, z = 0, top = r, sides = 20) =>
-  add(p, new THREE.CylinderGeometry(top, r, h, sides), mat, x, y, z);
-function group(p: THREE.Object3D, x = 0, y = 0, z = 0) {
-  const g = new THREE.Group();
-  g.position.set(x, y, z);
-  p.add(g);
-  return g;
-}
-
-// Join everything inside a group into one mesh per material: the site is a few hundred boxes, but a dozen draws.
-function bake(g: THREE.Group) {
-  g.updateMatrixWorld(true);
-  const toLocal = g.matrixWorld.clone().invert();
-  const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
-  g.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return;
-    const geo: THREE.BufferGeometry = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-    geo.applyMatrix4(toLocal.clone().multiply(o.matrixWorld));
-    o.geometry.dispose();
-    byMat.set(o.material, [...(byMat.get(o.material) ?? []), geo]);
-  });
-  g.clear();
-  byMat.forEach((geos, mat) => {
-    g.add(new THREE.Mesh(mergeGeometries(geos), mat));
-    geos.forEach((geo) => geo.dispose());
-  });
-}
 
 /* ── what stands on each floor ── */
 const FIT_OUT: Record<FloorKey, (p: THREE.Group, k: Kit) => void> = {
