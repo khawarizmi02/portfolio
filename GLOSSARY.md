@@ -12,6 +12,10 @@ _Avoid_: city scene, hero scene
 The KLIA and Sepang scene shown in the footer strip in place of the city centre.
 _Avoid_: south scene, panorama
 
+**Building site**:
+The scene in the Stack section: a four-floor building where each floor is a layer of the stack (Infra, Data, API, Interface), and a crane that stands for how the work gets built.
+_Avoid_: stack object, slabs, exploded layers
+
 ## Models
 
 **Landmark**:

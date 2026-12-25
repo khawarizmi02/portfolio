@@ -1,19 +1,13 @@
-// The four layers of "one person, both halves", bottom to top. Shared by the 3D and CSS stack options,
-// and by the Stack list so hovering a row lights its layer.
-export type LayerKey = "infra" | "data" | "api" | "ui";
+// The parts of the Stack section's building site: four floors, bottom to top, and the crane that builds them.
+// Shared by the 3D scene and the skill lists, so hovering either one lights the other.
+export const FLOORS = ["infra", "data", "api", "ui"] as const;
+export type FloorKey = (typeof FLOORS)[number];
+export type LayerKey = FloorKey | "build";
 
-export const LAYERS: { key: LayerKey; label: string; sub: string }[] = [
-  { key: "infra", label: "INFRA", sub: "Docker · Kubernetes" },
-  { key: "data", label: "DATA", sub: "PostgreSQL" },
-  { key: "api", label: "API", sub: "Go" },
-  { key: "ui", label: "INTERFACE", sub: "React · TypeScript · CSS" },
-];
-
-export const LAYER_OF: Record<string, LayerKey> = {
-  React: "ui",
-  TypeScript: "ui",
-  "UI/UX & CSS": "ui",
-  Go: "api",
-  PostgreSQL: "data",
-  "Docker & Kubernetes": "infra",
+export const LAYER_LABEL: Record<LayerKey, string> = {
+  infra: "Infra",
+  data: "Data",
+  api: "API",
+  ui: "Interface",
+  build: "How I build",
 };
