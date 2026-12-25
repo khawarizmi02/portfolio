@@ -18,7 +18,7 @@ const UNDER_THE_HOOD: Skill[] = [
   { icon: "ph-database", name: "PostgreSQL", desc: "schemas built for the queries you'll actually run", layer: "data" },
   {
     icon: "ph-shipping-container",
-    name: "Docker & Kubernetes",
+    name: "Docker",
     desc: 'packaged and deployed, not "works on my machine"',
     layer: "infra",
   },
