@@ -6,6 +6,7 @@ import { CONDITIONS, classify, useKLWeather, type Condition, type KLWeather } fr
 import { MOODS, MOOD_FONTS_URL, paletteFor, paletteTokens } from "./palettes";
 import { PHASES, klMinutes, phaseAt, type Phase } from "./phases";
 import { AtmosphereLayer } from "./Atmosphere";
+import { RainSplash } from "./RainSplash";
 import "./weather.css";
 
 type WeatherState = {
@@ -78,6 +79,9 @@ export function WeatherProvider({ children }: { children: React.ReactNode }) {
   return (
     <WeatherCtx.Provider value={value}>
       <AtmosphereLayer cond={cond} phase={phase} />
+      {(cond === "rain" || cond === "storm") && (
+        <RainSplash storm={cond === "storm"} light={paletteFor(cond, phase).mode === "light"} />
+      )}
       {children}
     </WeatherCtx.Provider>
   );

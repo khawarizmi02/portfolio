@@ -1,0 +1,85 @@
+/* The CSS half of CardGlass; the water and dust are drawn in glassCanvas.ts. */
+.wx-glass {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.wx-glass > * {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.wx-glass > canvas {
+  width: 100%;
+  height: 100%;
+}
+.wx-glass:not([data-visible]) > * {
+  animation-play-state: paused;
+}
+
+/* sun and shade stay strong over pictures and soften over text */
+.wx-glass[data-cond="cloudy"],
+.wx-glass[data-cond="clear"]:not([data-night]) {
+  mask-image: linear-gradient(#000 calc(var(--glass-text-top, 200%) - 24px), rgba(0, 0, 0, 0.35) var(--glass-text-top, 200%));
+}
+
+/* storm: lit only while lightning strikes */
+.wx-glass-rim {
+  opacity: 0;
+  box-shadow: inset 0 0 0 2px #f2f6ff, inset 0 0 26px 2px rgba(170, 200, 255, 0.75);
+}
+
+/* cloudy: a cloud's shadow crosses the card */
+.wx-glass > .wx-glass-cloud {
+  inset: -20% -10%;
+  background:
+    radial-gradient(37% 44% at 38% 42%, rgba(18, 28, 42, 0.34), transparent),
+    radial-gradient(34% 38% at 64% 60%, rgba(18, 28, 42, 0.28), transparent);
+  animation: wx-glass-cloud 18s linear calc(var(--glass-lag, 0) * 6s - 14s) infinite;
+}
+@keyframes wx-glass-cloud {
+  from { transform: translateX(-105%); }
+  to { transform: translateX(105%); }
+}
+
+/* clear day: a band of sunlight sweeps over, then a long pause */
+.wx-glass-sun {
+  --sun: 255, 196, 92;
+  background: linear-gradient(
+    105deg,
+    transparent 32%,
+    rgba(var(--sun), 0.3) 43%,
+    rgba(255, 252, 240, 0.65) 50%,
+    rgba(var(--sun), 0.3) 57%,
+    transparent 68%
+  );
+  transform: translateX(-100%);
+  animation: wx-glass-sun 9s ease-in-out calc(var(--glass-lag, 0) * 0.9s) infinite;
+}
+.wx-glass-sun[data-phase="dawn"] { --sun: 255, 160, 130; }
+.wx-glass-sun[data-phase="dusk"] { --sun: 255, 132, 60; }
+@keyframes wx-glass-sun {
+  0% { transform: translateX(-100%); }
+  24%, 100% { transform: translateX(100%); }
+}
+
+/* clear night: moonlight along the top edge */
+.wx-glass-moon {
+  box-shadow: inset 0 1.5px 0 rgba(226, 234, 255, 0.95), inset 0 22px 26px -20px rgba(190, 208, 255, 0.6);
+  mask-image: linear-gradient(90deg, transparent 5%, #000 40%, #000 60%, transparent 95%);
+  mask-size: 160% 100%;
+  animation: wx-glass-moon 14s ease-in-out infinite alternate;
+}
+@keyframes wx-glass-moon {
+  from { mask-position: 100% 0; }
+  to { mask-position: 0% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wx-glass > * { animation: none; }
+  .wx-glass > .wx-glass-cloud { transform: translateX(-18%); }
+  .wx-glass-sun { transform: translateX(22%); opacity: 0.6; }
+  .wx-glass-moon { mask-position: 50% 0; }
+}

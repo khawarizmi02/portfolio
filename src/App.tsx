@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import "./App.css";
 import { WeatherChip, WeatherHero, useWeatherTermLines } from "./weather/WeatherHero";
 import { useWeather } from "./weather/WeatherProvider";
+import { CardGlass } from "./weather/CardGlass";
 import { use3D } from "./prototype/Options3D";
 import { DepthPortrait, FlipCard, Tilt } from "./three/Css3D";
 import { StackSection } from "./StackSection";
@@ -142,6 +143,7 @@ function App(): React.ReactElement {
       <Suspense fallback={null}>
         <Skyline cond={cond} phase={phase} view="rooftop" />
       </Suspense>
+      <CardGlass />
       <span className="tag tag-outline" style={{ position: "absolute", left: 14, bottom: 14, background: "var(--color-surface)" }}>
         <i className="ph ph-map-pin" /> KL, right now
       </span>
@@ -223,6 +225,7 @@ function App(): React.ReactElement {
             </div>
           ))}
         </div>
+        <CardGlass overText />
       </div>
     </div>
   );
@@ -303,12 +306,13 @@ function App(): React.ReactElement {
             ) : (
               tiltIf(
                 fx.work === "tilt",
-                <div style={{ borderRadius: "var(--radius-lg)", overflow: "hidden", boxShadow: "var(--shadow-sm)", aspectRatio: "16 / 10" }}>
+                <div style={{ position: "relative", borderRadius: "var(--radius-lg)", overflow: "hidden", boxShadow: "var(--shadow-sm)", aspectRatio: "16 / 10" }}>
                   <img
                     src="/clover.png"
                     alt="Clover access-control web app, welcome screen"
                     style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top", display: "block" }}
                   />
+                  <CardGlass />
                 </div>,
               )
             )}
@@ -333,7 +337,7 @@ function App(): React.ReactElement {
             ref={reveal}
             style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(300px, 100%), 1fr))", gap: 24 }}
           >
-            {tiltIf(fx.work !== "off", <div className="card elev-sm" style={{ padding: 0, overflow: "hidden", gap: 0, height: "100%" }}>
+            {tiltIf(fx.work !== "off", <div className="card elev-sm" style={{ position: "relative", padding: 0, overflow: "hidden", gap: 0, height: "100%" }}>
               <div style={{ aspectRatio: "16 / 9" }}>
                 <img
                   src="/portal.png"
@@ -341,7 +345,7 @@ function App(): React.ReactElement {
                   style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center", display: "block" }}
                 />
               </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: 20, alignItems: "flex-start" }}>
+              <div data-glass-text style={{ display: "flex", flexDirection: "column", gap: 10, padding: 20, alignItems: "flex-start" }}>
                 <span className="card-kicker">Community platform</span>
                 <h4 style={{ margin: 0, fontSize: 20 }}>CS One Stop Portal</h4>
                 <p style={{ color: "var(--color-neutral-400)", fontSize: 14, lineHeight: 1.6, margin: 0 }}>
@@ -354,8 +358,9 @@ function App(): React.ReactElement {
                   <span className="tag tag-neutral">React</span>
                 </div>
               </div>
+              <CardGlass />
             </div>)}
-            {tiltIf(fx.work === "tilt", <div className="card elev-sm" style={{ padding: 0, overflow: "hidden", gap: 0, height: "100%" }}>
+            {tiltIf(fx.work === "tilt", <div className="card elev-sm" style={{ position: "relative", padding: 0, overflow: "hidden", gap: 0, height: "100%" }}>
               <div
                 style={{
                   aspectRatio: "16 / 9",
@@ -388,7 +393,7 @@ function App(): React.ReactElement {
                   />
                 )}
               </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: 20, alignItems: "flex-start" }}>
+              <div data-glass-text style={{ display: "flex", flexDirection: "column", gap: 10, padding: 20, alignItems: "flex-start" }}>
                 <span className="card-kicker">Mobile</span>
                 <h4 style={{ margin: 0, fontSize: 20 }}>Get Healthy</h4>
                 <p style={{ color: "var(--color-neutral-400)", fontSize: 14, lineHeight: 1.6, margin: 0 }}>
@@ -400,6 +405,7 @@ function App(): React.ReactElement {
                   <span className="tag tag-outline">In development</span>
                 </div>
               </div>
+              <CardGlass />
             </div>)}
           </div>
         </div>
@@ -444,6 +450,7 @@ function App(): React.ReactElement {
               <div
                 key={step.n}
                 style={{
+                  position: "relative",
                   display: "flex",
                   flexDirection: "column",
                   gap: 10,
@@ -457,6 +464,7 @@ function App(): React.ReactElement {
                 </span>
                 <span style={{ fontSize: 16, fontFamily: "var(--font-heading)", fontWeight: 500 }}>{step.title}</span>
                 <p style={{ fontSize: 13, lineHeight: 1.6, color: "var(--color-neutral-300)", margin: 0 }}>{step.desc}</p>
+                <CardGlass overText />
               </div>
             ))}
           </div>
@@ -476,6 +484,7 @@ function App(): React.ReactElement {
                     rel="noopener"
                     className="kj-demo-card"
                     style={{
+                      position: "relative",
                       textDecoration: "none",
                       color: "inherit",
                       display: "flex",
@@ -492,9 +501,10 @@ function App(): React.ReactElement {
                       alt={demo.alt}
                       style={{ aspectRatio: "16 / 10", objectFit: "cover", objectPosition: "top", width: "100%" }}
                     />
-                    <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", fontSize: 14 }}>
+                    <span data-glass-text style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", fontSize: 14 }}>
                       {demo.label} <i className="ph ph-arrow-up-right" style={{ color: "var(--color-accent-300)" }} />
                     </span>
+                    <CardGlass />
                   </a>
                 ))}
               </div>
@@ -552,6 +562,7 @@ function App(): React.ReactElement {
                   pointerEvents: "none",
                 }}
               />
+              <CardGlass />
             </div>
           )}
           <div ref={reveal} style={{ display: "flex", flexDirection: "column", gap: 16, alignItems: "flex-start" }}>
