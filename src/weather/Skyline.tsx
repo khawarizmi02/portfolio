@@ -243,7 +243,10 @@ export default function Skyline({ cond, phase, view = "hero" }: { cond: Conditio
     sas.userData.tip = new THREE.Vector3(0, 1.3, 0);
     // the footer views trade the city centre for KLIA and Sepang
     const south = view === "panorama" || view === "flyover" ? buildSouth(glowSprite) : null;
-    if (south) scene.add(south.group);
+    if (south) {
+      scene.add(south.group);
+      landmarkLoads.push(...south.loads);
+    }
     else scene.add(klcc, menara, merdeka, sas);
 
     // night glows at the crowns

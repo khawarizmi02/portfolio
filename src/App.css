@@ -12,3 +12,48 @@ a:hover { color: var(--color-accent-300); }
 .kj-social-link:hover {
   color: var(--color-accent);
 }
+
+/* two columns side by side; stacked once they no longer fit (see the phone rules below) */
+.kj-split { display: grid; }
+.kj-split-work { grid-template-columns: minmax(320px, 1.15fr) minmax(280px, 0.85fr); }
+.kj-split-about { grid-template-columns: minmax(240px, 0.7fr) minmax(320px, 1.3fr); }
+/* the portrait card sways in 3D, and its near edge can swing past a narrow screen */
+#about { overflow-x: clip; }
+
+.kj-nav-links {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+@media (max-width: 720px) {
+  .kj-split { grid-template-columns: minmax(0, 1fr); }
+  .kj-split-about > :first-child {
+    width: 100%;
+    max-width: 420px;
+    margin-inline: auto;
+  }
+
+  /* the menu takes two rows: name and email button, then the section links */
+  .nav {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+  .nav-brand { white-space: nowrap; }
+  .kj-nav-links { display: contents; }
+  .kj-nav-links .btn { order: 1; }
+  .nav::after {
+    content: "";
+    order: 2;
+    flex-basis: 100%;
+  }
+  .kj-nav-links a:not(.btn) {
+    order: 3;
+    padding: 4px 0;
+  }
+}
+
+@media (max-width: 360px) {
+  .nav { column-gap: 8px; }
+  .kj-nav-links .btn { padding-inline: 10px !important; }
+}
