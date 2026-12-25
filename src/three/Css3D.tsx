@@ -1,6 +1,5 @@
 // 3D effects built from CSS transforms only: no WebGL, crisp text, nearly free to render.
 import { useEffect, useRef, useState } from "react";
-import { LAYERS, type LayerKey } from "./layers";
 import "./css3d.css";
 
 const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -51,48 +50,6 @@ export function Tilt({
       <div className="kj-tilt-inner" style={{ borderRadius: radius }}>
         {children}
         <div className="kj-tilt-glare" style={{ borderRadius: radius }} />
-      </div>
-    </div>
-  );
-}
-
-/* ── Stack C: isometric slabs drawn with CSS, gap follows scroll ── */
-export function CssStack({ active }: { active: LayerKey | null }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = ref.current!;
-    if (reduceMotion()) {
-      el.style.setProperty("--gap", "1");
-      return;
-    }
-    let raf = 0;
-    const update = () => {
-      raf = 0;
-      const r = el.getBoundingClientRect();
-      const s = Math.min(1, Math.max(0, (window.innerHeight - r.top) / (window.innerHeight + r.height)));
-      el.style.setProperty("--gap", Math.min(1, Math.sin(Math.PI * s) * 1.25).toFixed(3));
-    };
-    const onScroll = () => (raf ||= requestAnimationFrame(update));
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-  return (
-    <div ref={ref} className="kj-cstack" data-active={active ?? undefined} aria-hidden>
-      <div className="kj-cstack-plane">
-        {LAYERS.map((L, i) => (
-          <div
-            key={L.key}
-            className="kj-cstack-layer"
-            data-on={active === L.key ? "" : undefined}
-            style={{ ["--i" as string]: i }}
-          >
-            <span className="kj-cstack-label">{L.label}</span>
-            <span className="kj-cstack-sub">{L.sub}</span>
-            <span className="kj-cstack-edge kj-cstack-front" />
-            <span className="kj-cstack-edge kj-cstack-side" />
-          </div>
-        ))}
       </div>
     </div>
   );

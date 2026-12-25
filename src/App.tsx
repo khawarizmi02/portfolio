@@ -3,10 +3,9 @@ import "./App.css";
 import { WeatherChip, WeatherHero, useWeatherTermLines } from "./weather/WeatherHero";
 import { useWeather } from "./weather/WeatherProvider";
 import { use3D } from "./prototype/Options3D";
-import { CssStack, DepthPortrait, FlipCard, Tilt } from "./three/Css3D";
-import { LAYER_OF, type LayerKey } from "./three/layers";
+import { DepthPortrait, FlipCard, Tilt } from "./three/Css3D";
+import { StackSection } from "./StackSection";
 
-const StackScene = lazy(() => import("./three/StackScene"));
 const DeviceScene = lazy(() => import("./three/DeviceScene"));
 const Skyline = lazy(() => import("./weather/Skyline"));
 
@@ -114,7 +113,6 @@ function App(): React.ReactElement {
   const reveal = useReveal();
   const fx = use3D();
   const { cond, phase } = useWeather();
-  const [layer, setLayer] = useState<LayerKey | null>(null);
   const tiltIf = (on: boolean, node: React.ReactNode) => (on ? <Tilt>{node}</Tilt> : node);
 
   const depthPortrait = (
@@ -407,118 +405,7 @@ function App(): React.ReactElement {
         </div>
       </section>
 
-      <section id="stack" style={{ padding: "88px 0" }}>
-        <div style={{ maxWidth: 1120, margin: "0 auto", padding: "0 32px" }}>
-          <div
-            ref={reveal}
-            style={{ marginBottom: 48, display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}
-          >
-            <span style={{ fontSize: 11, letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--color-accent)" }}>
-              02 / Stack
-            </span>
-            <h2 style={{ fontSize: "clamp(30px, 3.6vw, 44px)", margin: 0, letterSpacing: "-0.015em" }}>
-              One person, both halves
-            </h2>
-            <p style={{ color: "var(--color-neutral-500)", margin: 0, fontSize: 15, maxWidth: "56ch" }}>
-              The point isn't the list. It's that the same engineer carries a feature from schema to screen.
-            </p>
-          </div>
-          <div
-            ref={reveal}
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(min(320px, 100%), 1fr))",
-              gap: 48,
-              alignItems: "center",
-            }}
-          >
-            {fx.stack !== "off" && (
-              <div style={{ height: "clamp(380px, 44vw, 500px)" }}>
-                {fx.stack === "css" ? (
-                  <CssStack active={layer} />
-                ) : (
-                  <Suspense fallback={null}>
-                    <StackScene key={fx.stack} mode={fx.stack} active={layer} />
-                  </Suspense>
-                )}
-              </div>
-            )}
-            {/* with a 3D stack the two lists share the second column */}
-            <div
-              style={
-                fx.stack === "off"
-                  ? { display: "contents" }
-                  : { display: "flex", flexDirection: "column", gap: 36 }
-              }
-            >
-            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <h6 style={{ color: "var(--color-neutral-500)", margin: "0 0 14px" }}>Up front</h6>
-              {[
-                { icon: "ph-atom", name: "React", desc: "interfaces that respond like apps, not pages" },
-                { icon: "ph-brackets-angle", name: "TypeScript", desc: "typed all the way to the edge" },
-                { icon: "ph-cursor-click", name: "UI/UX & CSS", desc: "motion, layout, and the details people feel" },
-              ].map((row) => (
-                <div
-                  key={row.name}
-                  onPointerEnter={() => setLayer(LAYER_OF[row.name])}
-                  onPointerLeave={() => setLayer(null)}
-                  style={{
-                    opacity: layer && LAYER_OF[row.name] !== layer ? 0.45 : 1,
-                    transition: "opacity 0.3s ease",
-                    display: "flex",
-                    gap: 14,
-                    padding: "14px 0",
-                    alignItems: "baseline",
-                    background:
-                      "linear-gradient(to right, transparent, color-mix(in srgb, var(--color-text) 8%, transparent) 48px, color-mix(in srgb, var(--color-text) 8%, transparent) calc(100% - 48px), transparent) no-repeat bottom / 100% 1px",
-                  }}
-                >
-                  <i className={`ph ${row.icon}`} style={{ color: "var(--color-accent)", fontSize: 20, flex: "none" }} />
-                  <div>
-                    <span style={{ fontSize: 16 }}>{row.name}</span>
-                    <span style={{ color: "var(--color-neutral-500)", fontSize: 13 }}>: {row.desc}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <h6 style={{ color: "var(--color-neutral-500)", margin: "0 0 14px" }}>Under the hood</h6>
-              {[
-                { icon: "ph-lightning", name: "Go", desc: "small, fast services that stay up" },
-                { icon: "ph-database", name: "PostgreSQL", desc: "schemas built for the queries you'll actually run" },
-                {
-                  icon: "ph-shipping-container",
-                  name: "Docker & Kubernetes",
-                  desc: 'packaged and deployed, not "works on my machine"',
-                },
-              ].map((row) => (
-                <div
-                  key={row.name}
-                  onPointerEnter={() => setLayer(LAYER_OF[row.name])}
-                  onPointerLeave={() => setLayer(null)}
-                  style={{
-                    opacity: layer && LAYER_OF[row.name] !== layer ? 0.45 : 1,
-                    transition: "opacity 0.3s ease",
-                    display: "flex",
-                    gap: 14,
-                    padding: "14px 0",
-                    alignItems: "baseline",
-                    background:
-                      "linear-gradient(to right, transparent, color-mix(in srgb, var(--color-text) 8%, transparent) 48px, color-mix(in srgb, var(--color-text) 8%, transparent) calc(100% - 48px), transparent) no-repeat bottom / 100% 1px",
-                  }}
-                >
-                  <i className={`ph ${row.icon}`} style={{ color: "var(--color-accent)", fontSize: 20, flex: "none" }} />
-                  <div>
-                    <span style={{ fontSize: 16 }}>{row.name}</span>
-                    <span style={{ color: "var(--color-neutral-500)", fontSize: 13 }}>: {row.desc}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      <StackSection reveal={reveal} />
 
       <section
         id="freelance"

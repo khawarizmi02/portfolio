@@ -1,5 +1,5 @@
 // PROTOTYPE: 3D options per section, switchable from a floating panel (shown in dev, or anywhere with ?proto).
-// Choices live in the URL (?work=&stack=&about=&contact=) so a specific combination can be shared.
+// Choices live in the URL (?work=&about=&contact=) so a specific combination can be shared.
 // Weather can be previewed from the same panel; that reloads the page because the provider reads it once.
 import { createContext, useContext, useEffect, useState } from "react";
 import { CONDITIONS } from "../weather/useKLWeather";
@@ -12,15 +12,6 @@ export const SECTIONS = {
       ["off", "Off · current"],
       ["tilt", "A · Tilt cards (CSS)"],
       ["devices", "B · 3D laptop + phone"],
-    ],
-  },
-  stack: {
-    label: "Stack",
-    options: [
-      ["off", "Off · current"],
-      ["explode", "A · Exploded layers"],
-      ["trace", "B · Request trace"],
-      ["css", "C · Isometric (CSS)"],
     ],
   },
   about: {
@@ -46,7 +37,7 @@ type Section = keyof typeof SECTIONS;
 export type Choice<S extends Section> = (typeof SECTIONS)[S]["options"][number][0];
 type Choices = { [S in Section]: Choice<S> };
 
-const DEFAULTS: Choices = { work: "devices", stack: "explode", about: "flip", contact: "panorama" };
+const DEFAULTS: Choices = { work: "devices", about: "flip", contact: "panorama" };
 
 function readChoices(): Choices {
   const p = new URLSearchParams(window.location.search);

@@ -1,0 +1,89 @@
+.kj-stack-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: 48px;
+  align-items: center;
+}
+.kj-stack-scene {
+  height: clamp(420px, 46vw, 540px);
+}
+
+.kj-skills-title {
+  color: var(--color-neutral-500);
+  margin: 0 0 14px;
+}
+.kj-skills {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.kj-skill {
+  display: flex;
+  gap: 14px;
+  padding: 14px 0;
+  align-items: baseline;
+  transition: opacity 0.3s ease;
+  --line: color-mix(in srgb, var(--color-text) 8%, transparent);
+  background: linear-gradient(to right, transparent, var(--line) 48px, var(--line) calc(100% - 48px), transparent)
+    no-repeat bottom / 100% 1px;
+}
+.kj-skill[data-dim] {
+  opacity: 0.45;
+}
+.kj-skill > i {
+  color: var(--color-accent);
+  font-size: 20px;
+  flex: none;
+}
+.kj-skill-name {
+  font-size: 16px;
+}
+.kj-skill-desc {
+  color: var(--color-neutral-500);
+  font-size: 13px;
+}
+.kj-skill-name::after {
+  content: ": ";
+  color: var(--color-neutral-500);
+  font-size: 13px;
+}
+
+/* five short cards in a row; back to a plain list on phones */
+@media (min-width: 721px) {
+  .kj-skills-wide {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 20px 28px;
+  }
+  .kj-skills-wide .kj-skill {
+    flex-direction: column;
+    gap: 6px;
+    padding: 0;
+    background: none;
+  }
+  .kj-skills-wide .kj-skill-name {
+    display: block;
+    margin-bottom: 4px;
+  }
+  .kj-skills-wide .kj-skill-name::after {
+    content: none;
+  }
+}
+
+.kj-stack-label {
+  opacity: 0; /* until the scene has placed it */
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  font: 600 12px var(--font-body);
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1.5px solid;
+  pointer-events: none;
+}
