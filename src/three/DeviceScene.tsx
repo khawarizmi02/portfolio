@@ -28,7 +28,7 @@ function keyboardTexture() {
 }
 
 export default function DeviceScene({ kind, src }: { kind: "laptop" | "phone"; src: string }) {
-  const { cond, isDay } = useWeather();
+  const { cond, phase } = useWeather();
 
   const host = useScene(({ el, scene, camera, pointer, reduce }) => {
     const hemi = new THREE.HemisphereLight(0xffffff, 0x333333, 1.2);
@@ -113,7 +113,7 @@ export default function DeviceScene({ kind, src }: { kind: "laptop" | "phone"; s
         }
       },
     };
-  }, `${cond}-${isDay}`);
+  }, `${cond}-${phase}`);
 
   return <div ref={host} style={{ width: "100%", height: "100%" }} aria-hidden />;
 }

@@ -3,6 +3,7 @@
 // Weather can be previewed from the same panel; that reloads the page because the provider reads it once.
 import { createContext, useContext, useEffect, useState } from "react";
 import { CONDITIONS } from "../weather/useKLWeather";
+import { PHASES } from "../weather/phases";
 
 export const SECTIONS = {
   work: {
@@ -163,8 +164,11 @@ function Panel({ choices, set }: { choices: Choices; set: (s: Section, v: string
             </select>
             <select style={select} value={p.get("tod") ?? "live"} onChange={(e) => reloadWith("tod", e.target.value)}>
               <option value="live">Live</option>
-              <option value="day">Day</option>
-              <option value="night">Night</option>
+              {PHASES.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
             </select>
           </div>
         </div>

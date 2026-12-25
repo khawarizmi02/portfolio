@@ -1,15 +1,16 @@
 // Themes the whole site from live Kuala Lumpur weather: picks a mood (clear / cloudy / rain / storm / haze) and
-// day or night, then writes the matching palette and heading typography onto :root as Nocturne tokens.
-// Preview any weather with ?wx=clear|cloudy|rain|storm|haze and ?tod=day|night.
+// a time of day (dawn to midnight, from the KL clock and live sunrise/sunset), then writes the matching palette and heading typography onto :root as Nocturne tokens.
+// Preview any weather with ?wx=clear|cloudy|rain|storm|haze and ?tod=dawn|morning|afternoon|dusk|night|midnight.
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CONDITIONS, classify, useKLWeather, type Condition, type KLWeather } from "./useKLWeather";
-import { MOODS, MOOD_FONTS_URL, PALETTES, paletteTokens } from "./palettes";
+import { MOODS, MOOD_FONTS_URL, paletteFor, paletteTokens } from "./palettes";
+import { PHASES, klMinutes, phaseAt, type Phase } from "./phases";
 import { AtmosphereLayer } from "./Atmosphere";
 import "./weather.css";
 
 type WeatherState = {
   cond: Condition;
-  isDay: boolean;
+  phase: Phase;
   live: KLWeather | null;
   // true until the first reading (or cache) arrives; the hero shows neutral copy meanwhile
   pending: boolean;
@@ -24,17 +25,21 @@ export const useWeather = () => useContext(WeatherCtx)!;
 function override() {
   const p = new URLSearchParams(window.location.search);
   const wx = p.get("wx") as Condition | null;
-  const tod = p.get("tod");
+  const tod = p.get("tod") as Phase | null;
   return {
     cond: wx && CONDITIONS.includes(wx) ? wx : null,
-    isDay: tod === "day" ? true : tod === "night" ? false : null,
+    phase: tod && PHASES.includes(tod) ? tod : null,
   };
 }
 
-// Without a reading, fall back to the KL clock for day/night.
-function klDaytime() {
-  const h = Number(new Date().toLocaleString("en-GB", { timeZone: "Asia/Kuala_Lumpur", hour: "2-digit", hour12: false }));
-  return h >= 7 && h < 19;
+// Re-read once a minute, so an open page moves from one phase to the next.
+function useKLMinutes() {
+  const [minutes, setMinutes] = useState(() => klMinutes());
+  useEffect(() => {
+    const t = setInterval(() => setMinutes(klMinutes()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+  return minutes;
 }
 
 export function WeatherProvider({ children }: { children: React.ReactNode }) {
@@ -42,19 +47,20 @@ export function WeatherProvider({ children }: { children: React.ReactNode }) {
   const [forced] = useState(override);
 
   const cond = forced.cond ?? (live ? classify(live.code, live.aqi) : "cloudy");
-  const isDay = forced.isDay ?? live?.isDay ?? klDaytime();
+  const minutes = useKLMinutes();
+  const phase = forced.phase ?? phaseAt(minutes, live?.sun);
   const pending = !live && !error && forced.cond == null;
 
   const applied = useRef<string[]>([]);
   useLayoutEffect(() => {
     const root = document.documentElement;
     applied.current.forEach((k) => root.style.removeProperty(k));
-    const tokens = { ...paletteTokens(cond, isDay), ...MOODS[cond].tokens };
+    const tokens = { ...paletteTokens(cond, phase), ...MOODS[cond].tokens };
     Object.entries(tokens).forEach(([k, v]) => root.style.setProperty(k, v));
     applied.current = Object.keys(tokens);
-    root.dataset.themeMode = PALETTES[cond][isDay ? "day" : "night"].mode;
+    root.dataset.themeMode = paletteFor(cond, phase).mode;
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", tokens["--color-bg"]);
-  }, [cond, isDay]);
+  }, [cond, phase]);
 
   useEffect(() => {
     const link = document.createElement("link");
@@ -65,13 +71,13 @@ export function WeatherProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ cond, isDay, live, pending, simulated: forced.cond != null || forced.isDay != null }),
-    [cond, isDay, live, pending, forced],
+    () => ({ cond, phase, live, pending, simulated: forced.cond != null || forced.phase != null }),
+    [cond, phase, live, pending, forced],
   );
 
   return (
     <WeatherCtx.Provider value={value}>
-      <AtmosphereLayer cond={cond} isDay={isDay} />
+      <AtmosphereLayer cond={cond} phase={phase} />
       {children}
     </WeatherCtx.Provider>
   );

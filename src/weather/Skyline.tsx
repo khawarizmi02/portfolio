@@ -4,6 +4,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import type { Condition } from "./useKLWeather";
+import { DARKNESS, type Phase } from "./phases";
 import { buildSouth } from "./southScene";
 import { loadLandmark } from "./landmark";
 
@@ -119,27 +120,53 @@ type Recipe = {
   clouds: "none" | "light" | "dark" | "storm";
   rain: number;
 };
-function recipe(cond: Condition, isDay: boolean): Recipe {
-  const night = !isDay;
+function baseRecipe(cond: Condition, night: boolean): Recipe {
   switch (cond) {
     case "clear":
-      return isDay
+      return !night
         ? { hemi: 1.1, sun: 2.4, sunColor: "#ffd49a", sunPos: [6, 9, 5], fog: 0.035, windows: 0, clouds: "none", rain: 0 }
         : { hemi: 0.45, sun: 0.7, sunColor: "#b9c8ff", sunPos: [-5, 8, 4], fog: 0.03, windows: 1, clouds: "none", rain: 0 };
     case "cloudy":
       return { hemi: night ? 0.45 : 1.0, sun: night ? 0.2 : 0.5, sunColor: "#dfe6ef", sunPos: [3, 9, 6], fog: 0.05, windows: night ? 1 : 0.15, clouds: "light", rain: 0 };
     case "rain":
-      return { hemi: night ? 0.4 : 0.7, sun: 0.2, sunColor: "#cfe8e8", sunPos: [2, 9, 6], fog: 0.06, windows: night ? 1 : 0.4, clouds: "dark", rain: 500 };
+      return { hemi: night ? 0.4 : 1.5, sun: night ? 0.2 : 0.7, sunColor: "#cfe8e8", sunPos: [2, 9, 6], fog: 0.06, windows: night ? 1 : 0.4, clouds: "dark", rain: 500 };
     case "storm":
-      return { hemi: night ? 0.3 : 0.45, sun: 0.12, sunColor: "#c9c0ff", sunPos: [2, 9, 6], fog: 0.06, windows: night ? 1 : 0.55, clouds: "storm", rain: 900 };
+      return { hemi: night ? 0.3 : 1.25, sun: night ? 0.12 : 0.55, sunColor: "#c9c0ff", sunPos: [2, 9, 6], fog: 0.06, windows: night ? 1 : 0.55, clouds: "storm", rain: 900 };
     case "haze":
       return { hemi: night ? 0.5 : 0.5, sun: night ? 0.2 : 0.35, sunColor: "#ffcf8a", sunPos: [5, 6, 5], fog: 0.05, windows: night ? 0.8 : 0, clouds: "none", rain: 0 };
   }
 }
 
-export default function Skyline({ cond, isDay, view = "hero" }: { cond: Condition; isDay: boolean; view?: SkylineView }) {
+// Day and night recipes blended by how dark the phase is, with a low coloured sun at dawn and dusk.
+function recipe(cond: Condition, phase: Phase): Recipe {
+  const day = baseRecipe(cond, false),
+    night = baseRecipe(cond, true),
+    dark = DARKNESS[phase];
+  const at = (a: number, b: number) => a + (b - a) * dark;
+  const r: Recipe = {
+    ...(dark < 0.5 ? day : night),
+    hemi: at(day.hemi, night.hemi),
+    sun: at(day.sun, night.sun),
+    fog: at(day.fog, night.fog),
+    windows: at(day.windows, night.windows),
+  };
+  if (phase === "dawn" || phase === "dusk") {
+    // rises on one side of the city, sets on the other; clouds and rain mute it
+    r.sunPos = phase === "dawn" ? [8, 2.5, 4] : [-8, 2, 4];
+    r.sunColor = phase === "dawn" ? "#ffb08a" : "#ff8a4c";
+    r.sun = cond === "clear" ? 2.2 : Math.max(r.sun, 0.7);
+  }
+  // most of the city has gone to bed
+  if (phase === "midnight") {
+    r.windows *= 0.45;
+    r.hemi *= 0.8;
+  }
+  return r;
+}
+
+export default function Skyline({ cond, phase, view = "hero" }: { cond: Condition; phase: Phase; view?: SkylineView }) {
   const host = useRef<HTMLDivElement>(null);
-  const applyRef = useRef<(c: Condition, d: boolean) => void>(() => {});
+  const applyRef = useRef<(c: Condition, p: Phase) => void>(() => {});
 
   useEffect(() => {
     const el = host.current!;
@@ -417,11 +444,12 @@ export default function Skyline({ cond, isDay, view = "hero" }: { cond: Conditio
     };
     window.addEventListener("wx:strike", strike);
 
-    let state = recipe("cloudy", true);
+    let state = recipe("cloudy", "afternoon");
     let mode: Condition = "cloudy";
-    const apply = (c: Condition, day: boolean) => {
+    const apply = (c: Condition, p: Phase) => {
       mode = c;
-      state = recipe(c, day);
+      state = recipe(c, p);
+      const dark = DARKNESS[p];
       const bg = cssColor("--color-bg"),
         text = cssColor("--color-text"),
         accent = cssColor("--color-accent");
@@ -452,18 +480,18 @@ export default function Skyline({ cond, isDay, view = "hero" }: { cond: Conditio
       fillerMat.emissive.copy(accent.clone().lerp(new THREE.Color("#ffd9a0"), 0.6));
       tipMat.color.copy(accent);
       tipMat.emissive.copy(accent);
-      tipMat.emissiveIntensity = day ? 0.15 : 1.2;
+      tipMat.emissiveIntensity = 0.15 + 1.05 * dark;
       // night: Petronas glows silver, Menara KL's pod lights up, Merdeka's glass catches a cool glow
       steelMat.emissive.set("#dfe7ff");
-      steelMat.emissiveIntensity = day ? 0 : 0.55;
+      steelMat.emissiveIntensity = 0.55 * dark;
       klShaftMat.emissive.set("#cdd6ff");
-      klShaftMat.emissiveIntensity = day ? 0 : 0.25;
+      klShaftMat.emissiveIntensity = 0.25 * dark;
       klPodMat.emissive.set("#cdd6ff");
-      klPodMat.emissiveIntensity = day ? 0 : 0.3;
+      klPodMat.emissiveIntensity = 0.3 * dark;
       klGlassMat.emissive.copy(accent.clone().lerp(new THREE.Color("#b8c4ff"), 0.55));
       klGlassMat.emissiveIntensity = state.windows * 1.5;
       glassMat.emissive.set("#a9c8f0");
-      glassMat.emissiveIntensity = day ? 0 : 0.2;
+      glassMat.emissiveIntensity = 0.2 * dark;
       // Merdeka's fold lines: pale seams by day, a neon grid after dark
       merdekaNeonMat.color.copy(bg.clone().lerp(text, 0.75 * k).lerp(new THREE.Color("#dbe8ff"), 0.3));
       merdekaNeonMat.emissive.copy(accent.clone().lerp(new THREE.Color("#ffffff"), 0.35));
@@ -476,23 +504,26 @@ export default function Skyline({ cond, isDay, view = "hero" }: { cond: Conditio
       sasRoofMat.color.copy(bg.clone().lerp(text, 0.25 * k).lerp(new THREE.Color("#a8432e"), 0.5));
       sasDomeMat.color.copy(bg.clone().lerp(text, 0.3 * k).lerp(new THREE.Color("#b5653c"), 0.6));
       sasWallMat.emissive.set("#ffb874");
-      sasWallMat.emissiveIntensity = day ? 0 : 0.12;
+      sasWallMat.emissiveIntensity = 0.12 * dark;
       sasTrimMat.emissive.set("#ffcf8f");
-      sasTrimMat.emissiveIntensity = day ? 0 : 0.25;
+      sasTrimMat.emissiveIntensity = 0.25 * dark;
       sasLightsMat.emissive.set("#ffb45e");
       sasLightsMat.emissiveIntensity = state.windows * 0.9;
       sasClockMat.emissive.set("#fff0cc");
-      sasClockMat.emissiveIntensity = day ? 0 : 0.5;
+      sasClockMat.emissiveIntensity = 0.5 * dark;
       sasDomeMat.emissive.set("#ff9a5a");
-      sasDomeMat.emissiveIntensity = day ? 0 : 0.35;
-      glows.forEach((g) => (g.visible = !day));
-      south?.retheme(bg, text, accent, day, k);
+      sasDomeMat.emissiveIntensity = 0.35 * dark;
+      glows.forEach((g) => {
+        g.visible = dark > 0;
+        g.material.opacity = dark * dark; // barely there at dawn
+      });
+      south?.retheme(bg, text, accent, dark, k);
       groundMat.color.copy(bg.clone().lerp(text, 0.08));
       roofMat.color.copy(bg.clone().lerp(text, 0.22 * k));
       personMat.color.copy(bg.clone().lerp(text, 0.75));
       shirtMat.color.copy(accent);
       shirtMat.emissive.copy(accent);
-      shirtMat.emissiveIntensity = day ? 0 : 0.35;
+      shirtMat.emissiveIntensity = 0.35 * dark;
       cloudMat.color.copy(
         bg.clone().lerp(text, state.clouds === "light" ? 0.55 : state.clouds === "dark" ? 0.32 : 0.22),
       );
@@ -600,8 +631,8 @@ export default function Skyline({ cond, isDay, view = "hero" }: { cond: Conditio
   }, [view]);
 
   useEffect(() => {
-    applyRef.current(cond, isDay);
-  }, [cond, isDay]);
+    applyRef.current(cond, phase);
+  }, [cond, phase]);
 
   return <div ref={host} style={{ width: "100%", height: "100%" }} aria-hidden />;
 }
