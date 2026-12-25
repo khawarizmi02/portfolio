@@ -560,8 +560,8 @@ function App(): React.ReactElement {
             </span>
             <h2 style={{ fontSize: "clamp(30px, 3.6vw, 44px)", margin: 0, letterSpacing: "-0.015em" }}>A bit about me</h2>
             <p style={{ color: "var(--color-neutral-400)", lineHeight: 1.7, margin: 0, maxWidth: "58ch" }}>
-              I studied software engineering at Universiti Sains Malaysia and have been building for the web for over a
-              year, long enough to have shipped real things, recent enough to still be excited about all of it. What
+              I studied software engineering at Universiti Sains Malaysia and have been building for the web for over
+              three years, long enough to have shipped real things, recent enough to still be excited about all of it. What
               actually gets me going is interactive UI: the moment a screen stops being a page and starts feeling like
               something you're holding.
             </p>
