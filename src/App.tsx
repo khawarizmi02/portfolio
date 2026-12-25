@@ -257,7 +257,7 @@ function App(): React.ReactElement {
             <img src="/mark-framed.svg" alt="Khawarizmi Jefri" style={{ width: 28, height: 28, display: "block" }} />
             <span style={{ fontSize: 15 }}>Khawarizmi Jefri</span>
           </a>
-          <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
+          <div className="kj-nav-links">
             <WeatherChip />
             <a href="#work">Work</a>
             <a href="#stack">Stack</a>
@@ -293,13 +293,8 @@ function App(): React.ReactElement {
 
           <div
             ref={reveal}
-            style={{
-              display: "grid",
-              gridTemplateColumns: "minmax(320px, 1.15fr) minmax(280px, 0.85fr)",
-              gap: 40,
-              alignItems: "center",
-              marginBottom: 56,
-            }}
+            className="kj-split kj-split-work"
+            style={{ gap: 40, alignItems: "center", marginBottom: 56 }}
           >
             {fx.work === "devices" ? (
               <div style={{ aspectRatio: "16 / 11", margin: "-32px -16px" }} role="img" aria-label="Clover access-control web app on a laptop">
@@ -338,7 +333,7 @@ function App(): React.ReactElement {
 
           <div
             ref={reveal}
-            style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 24 }}
+            style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(300px, 100%), 1fr))", gap: 24 }}
           >
             {tiltIf(fx.work !== "off", <div className="card elev-sm" style={{ padding: 0, overflow: "hidden", gap: 0, height: "100%" }}>
               <div style={{ aspectRatio: "16 / 9" }}>
@@ -581,7 +576,7 @@ function App(): React.ReactElement {
           {SHOW_DEMOS && (
             <div ref={reveal} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
               <h6 style={{ color: "var(--color-neutral-300)", margin: 0 }}>Demo sites I've shipped, all live</h6>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 20 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(260px, 100%), 1fr))", gap: 20 }}>
                 {[
                   { href: "https://barber-demo.khawarizmi.space/", img: "/barber.PNG", alt: "Barbershop demo site", label: "Barbershop booking" },
                   { href: "https://cafe-demo.khawarizmi.space/", img: "/cafe.PNG", alt: "Café demo site", label: "Café menu & ordering" },
@@ -633,15 +628,8 @@ function App(): React.ReactElement {
 
       <section id="about" style={{ padding: "88px 0" }}>
         <div
-          style={{
-            maxWidth: 1120,
-            margin: "0 auto",
-            padding: "0 32px",
-            display: "grid",
-            gridTemplateColumns: "minmax(240px, 0.7fr) minmax(320px, 1.3fr)",
-            gap: 56,
-            alignItems: "center",
-          }}
+          className="kj-split kj-split-about"
+          style={{ maxWidth: 1120, margin: "0 auto", padding: "0 32px", gap: 56, alignItems: "center" }}
         >
           {fx.about === "depth" ? (
             <div ref={reveal}>{depthPortrait}</div>
