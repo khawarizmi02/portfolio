@@ -3,7 +3,9 @@
 
 Every Landmark material on the page is flat-shaded, so three.js works out face normals itself. This drops the
 NORMAL attribute, welds the vertices that only existed to carry different normals, and stores indices as
-uint16 where they fit. Vercel doesn't gzip .glb, so this is the size that actually ships.
+uint16 where they fit. It also removes the mesh statistics Sculta writes into every node. Vercel doesn't gzip .glb, so this is the size that actually ships.
+--front also drops the triangles that point straight back (away from +Z). Use it only for a Landmark the camera
+always sees from the front, such as the Sultan Abdul Samad Building.
 Needs nothing beyond the Python standard library.
 """
 import json
@@ -35,7 +37,15 @@ def accessor(gltf, binary, i):
     return [struct.unpack_from("<" + fmt * n, binary, start + k * stride) for k in range(a["count"])]
 
 
-def main(path):
+def points_back(a, b, c):
+    """True when the triangle's normal is within about 25 degrees of -Z."""
+    u = [b[k] - a[k] for k in range(3)]
+    v = [c[k] - a[k] for k in range(3)]
+    n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+    return n[2] < -0.9 * sum(k * k for k in n) ** 0.5
+
+
+def main(path, front=False):
     gltf, binary = read(path)
     out = bytearray()
     views, accessors = [], []
@@ -52,6 +62,10 @@ def main(path):
         for prim in mesh["primitives"]:
             pos = accessor(gltf, binary, prim["attributes"]["POSITION"])
             idx = [v[0] for v in accessor(gltf, binary, prim["indices"])] if "indices" in prim else list(range(len(pos)))
+            if front:
+                tris = [idx[i : i + 3] for i in range(0, len(idx), 3)]
+                idx = [i for t in tris if not points_back(*(pos[i] for i in t)) for i in t]
+                pos, idx = [pos[i] for i in idx], list(range(len(idx)))
             weld, remap, uniq = {}, [], []
             for p in pos:
                 key = tuple(round(c, 5) for c in p)
@@ -70,6 +84,10 @@ def main(path):
             prim["attributes"] = {"POSITION": p_acc}
             prim["indices"] = i_acc
 
+    # Sculta's own mesh statistics; nothing on the page reads them
+    for node in gltf["nodes"]:
+        node.pop("extras", None)
+
     while len(out) % 4:
         out.append(0)
     gltf["bufferViews"], gltf["accessors"] = views, accessors
@@ -84,5 +102,6 @@ def main(path):
 
 
 if __name__ == "__main__":
-    for p in sys.argv[1:]:
-        main(p)
+    paths = [a for a in sys.argv[1:] if a != "--front"]
+    for p in paths:
+        main(p, front="--front" in sys.argv)

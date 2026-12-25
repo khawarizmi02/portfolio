@@ -1,0 +1,135 @@
+# Sultan Abdul Samad Building, in metres, Z-up (Sculta's glTF export turns it Y-up). The front faces -Y, which
+# becomes +Z on the page. 137 m long; 41.2 m from the ground to the tip of the clock tower. The two domed stair
+# towers stand 33 m either side of the clock tower. Proportions are read off front-on photos; only the front and
+# the end walls are detailed, the back is plain, and --front drops it.
+#
+# Rebuild: run this script in Sculta, export every part (scene: true) to public/models/sultan_abdul_samad.glb, then
+#   python3 models/slim-glb.py --front public/models/sultan_abdul_samad.glb
+#
+# Material slots are placeholders. The page recolours them from the live palette:
+#   wall   – the brickwork
+#   trim   – cream plaster: string courses, parapets, balustrades, piers, cupolas, gables
+#   lights – the dark verandahs behind the arches, and the tower's slit windows; lit after dark
+#   roof   – red tiles
+#   dome   – copper domes
+#   clock  – the clock face
+#   tip    – finials
+#   anchor – tiny markers for the night glows; the loader reads their positions and drops the meshes
+
+def wallmat(m) = m | mat("wall", color=(0.78, 0.56, 0.42), roughness=0.9)
+def trimmat(m) = m | mat("trim", color=(0.93, 0.87, 0.74), roughness=0.8)
+def lightsmat(m) = m | mat("lights", color=(0.16, 0.13, 0.12), roughness=0.6)
+def roofmat(m) = m | mat("roof", color=(0.72, 0.27, 0.17), roughness=0.8)
+def domemat(m) = m | mat("dome", color=(0.72, 0.33, 0.18), metallic=0.5, roughness=0.45)
+def clockmat(m) = m | mat("clock", color=(0.97, 0.96, 0.9), roughness=0.4)
+def tipmat(m) = m | mat("tip", color=(0.75, 0.4, 0.22), metallic=0.5, roughness=0.4)
+
+# arch outlines in the wall plane (x, height): a pointed one for the ground floor, a horseshoe on slim columns above
+def pointed(x, w, b, s) = [(x - w, b), (x + w, b), (x + w, s), (x + 0.72 * w, s + 0.65 * w), (x, s + 1.1 * w), (x - 0.72 * w, s + 0.65 * w), (x - w, s)]
+def horseshoe(x, w, b, s) = [(x - 0.68 * w, b), (x + 0.68 * w, b), (x + 0.68 * w, s), (x + w, s + 0.55 * w), (x, s + 1.6 * w), (x - w, s + 0.55 * w), (x - 0.68 * w, s)]
+# a small window: straight sides and a point
+def slit(x, w, b, s) = [(x - w, b), (x + w, b), (x + w, s), (x, s + 1.2 * w), (x - w, s)]
+# stand an outline up as a slab facing the front: its face at y = -f, t thick
+def slab(pts, f, t) = extrude2d(pts, f - t, f) | rot(90, 0, 0)
+# a box from its extents
+def span(x0, x1, y0, y1, z0, z1) = box(x1 - x0, y1 - y0, z1 - z0, at=((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+
+# an arcaded front: n bays of width p from x0, one pointed arch below and a pair of horseshoes above in each bay
+def arcade(x0, n, p, f) = extrude2d([(x0, 0), (x0 + n * p, 0), (x0 + n * p, 10.8), (x0, 10.8)], f - 0.9, f, holes=[pointed(x0 + (i + 0.5) * p, 0.37 * p, 0.25, 2.7) for i in range(n)] + [horseshoe(x0 + (i / 2 + 0.25) * p, 0.225 * p, 6.5, 8.1) for i in range(2 * n)]) | rot(90, 0, 0)
+# its plaster: string course and balustrade between the floors, cornice and parapet, and a pier between bays.
+# Bands and piers go into separate parts: in one part Sculta would weld them where they cross, at 3x the triangles.
+def bands(x0, n, p, f) = [span(x0, x0 + n * p, -f - 0.25, -f + 0.4, 5.3, 5.7), span(x0, x0 + n * p, -f - 0.12, -f + 0.4, 5.9, 6.6), span(x0, x0 + n * p, -f - 0.35, -f + 0.4, 10.5, 11.5)]
+def piers(x0, n, p, f) = [span(x0 + i * p - 0.22, x0 + i * p + 0.22, -f - 0.18, -f + 0.2, 0, 10.6) for i in range(n + 1)]
+def verandah(x0, n, p, f) = span(x0 + 0.1, x0 + n * p - 0.1, -f + 0.8, -f + 1.3, 0.1, 10.3)
+def mass(x0, n, p, f) = span(x0, x0 + n * p, -f + 1.2, 7, 0, 10.8)
+
+# inner wings (central block to stair tower), outer wings (stair tower to pavilion) and end pavilions
+IN = 3.4
+OUT = 3.5
+PAV = 3.6
+wings_wall = wallmat([arcade(13, 5, IN, 7), arcade(-30, 5, IN, 7), arcade(36.4, 4, OUT, 7), arcade(-50.4, 4, OUT, 7), mass(13, 5, IN, 7), mass(-30, 5, IN, 7), mass(36.4, 4, OUT, 7), mass(-50.4, 4, OUT, 7), span(30, 36.4, -6, 7, 0, 10.8), span(-36.4, -30, -6, 7, 0, 10.8)])
+wings_trim = trimmat(bands(13, 5, IN, 7) + bands(-30, 5, IN, 7) + bands(36.4, 4, OUT, 7) + bands(-50.4, 4, OUT, 7))
+wings_piers = trimmat(piers(13, 5, IN, 7) + piers(-30, 5, IN, 7) + piers(36.4, 4, OUT, 7) + piers(-50.4, 4, OUT, 7))
+wings_lights = lightsmat([verandah(13, 5, IN, 7), verandah(-30, 5, IN, 7), verandah(36.4, 4, OUT, 7), verandah(-50.4, 4, OUT, 7)])
+
+pav_wall = wallmat([arcade(50.4, 5, PAV, 9), arcade(-68.4, 5, PAV, 9), mass(50.4, 5, PAV, 9), mass(-68.4, 5, PAV, 9)])
+pav_trim = trimmat(bands(50.4, 5, PAV, 9) + bands(-68.4, 5, PAV, 9))
+pav_piers = trimmat(piers(50.4, 5, PAV, 9) + piers(-68.4, 5, PAV, 9) + [span(68, 68.7, -8.5, 7, 10.5, 11.5), span(-68.7, -68, -8.5, 7, 10.5, 11.5), span(68.1, 68.6, -8.7, 7, 5.3, 5.7), span(-68.6, -68.1, -8.7, 7, 5.3, 5.7)])
+pav_lights = lightsmat([verandah(50.4, 5, PAV, 9), verandah(-68.4, 5, PAV, 9)] + [slab(slit(x, 1.2, 0.25, 2.9), 68.48, 0.3) | rot(0, 0, s) for (x, s) in [(-4, 90), (0, 90), (4, 90), (-4, -90), (0, -90), (4, -90)]] + [slab(horseshoe(x, 0.8, 6.5, 8.2), 68.48, 0.3) | rot(0, 0, s) for (x, s) in [(-4, 90), (0, 90), (4, 90), (-4, -90), (0, -90), (4, -90)]])
+# the curved gable over each pavilion, brick with a plaster edge behind it
+def gable(c, k, z) = [(c - 5.6 * k, z), (c + 5.6 * k, z), (c + 5.2 * k, z + 1.5 * k), (c + 3 * k, z + 2 * k), (c + 1.9 * k, z + 3.7 * k), (c, z + 5 * k), (c - 1.9 * k, z + 3.7 * k), (c - 3 * k, z + 2 * k), (c - 5.2 * k, z + 1.5 * k)]
+gable_trim = trimmat([slab(gable(c, 1, 11.2), 8.9, 0.7) for c in [-59.4, 59.4]])
+gable_wall = wallmat([slab(gable(c, 0.8, 11.5), 9.05, 0.5) for c in [-59.4, 59.4]])
+
+# pinnacles at the pavilion corners
+def pinnacle(x, y) = [box(0.9, 0.9, 3.2, at=(x, y, 12.2)), cone(0.6, 0.04, 3.1, segs=5, z0=13.75) | move(x, y, 0)]
+pinnacles = trimmat(pinnacle(50.9, -8.6) + pinnacle(67.9, -8.6) + pinnacle(-50.9, -8.6) + pinnacle(-67.9, -8.6))
+
+# hipped tile roof over the wings; the pavilions carry their own, running front to back behind the gable
+_gab = extrude2d([(-6.4, 10.7), (6.8, 10.7), (0.2, 14.6)], -51, 51) | rot(90, 0, 0) | rot(0, 0, 90)
+_pav = extrude2d([(-8.6, 10.7), (8.6, 10.7), (0, 14.9)], -6.6, 8.3) | rot(90, 0, 0)
+roof = roofmat([_gab, _pav | move(59.4, 0, 0), _pav | move(-59.4, 0, 0)])
+
+# central block: taller, with a stepped parapet climbing to the clock tower
+centre_wall = wallmat([extrude2d([(-13, 0), (13, 0), (13, 12.6), (8.6, 12.6), (8.6, 14.4), (-8.6, 14.4), (-8.6, 12.6), (-13, 12.6)], 6.9, 7.8, holes=[pointed(x, 1.3, 0.25, 2.7) for x in [-10.7, 10.7]] + [horseshoe(x, 0.75, 6.5, 8.4) for x in [-11.6, -9.8, -7.4, -5.6, 5.6, 7.4, 9.8, 11.6]]) | rot(90, 0, 0), span(-13, 13, -6.6, 7, 0, 12.6), span(-8.6, 8.6, -6.6, 3, 12.5, 14.4)])
+centre_lights = lightsmat(span(-12.8, 12.8, -7, -6.5, 0.1, 10.3))
+centre_trim = trimmat([span(-13.2, 13.2, -8.1, -7.4, 5.3, 5.7), span(-13.2, 13.2, -8.1, -7.4, 10.5, 11), span(-13.2, -8.6, -8.05, 7.1, 12.4, 13.1), span(8.6, 13.2, -8.05, 7.1, 12.4, 13.1), span(-8.8, 8.8, -8.05, 3.1, 14.2, 14.9)])
+centre_piers = trimmat([span(x - 0.3, x + 0.3, -8.02, -7.6, 0, 12.5) for x in [-12.7, -8.9, 8.9, 12.7]])
+
+# porch: three great arches between four piers, each pier topped by a cupola
+porch_wall = wallmat([extrude2d([(-8.2, 0), (8.2, 0), (8.2, 7.4), (-8.2, 7.4)], 12.1, 13, holes=[pointed(0, 2.15, 0.2, 3.2), pointed(-5.5, 1.65, 0.2, 3), pointed(5.5, 1.65, 0.2, 3)]) | rot(90, 0, 0), span(-8.2, 8.2, -12.5, -7.4, 6.2, 7.3), span(-8.2, -7.6, -12.5, -7.4, 0, 7), span(7.6, 8.2, -12.5, -7.4, 0, 7)] + [box(1.3, 1.3, 8.6, at=(x, -12.8, 4.3)) for x in [-8, -3, 3, 8]])
+porch_lights = lightsmat(span(-7.7, 7.7, -11.9, -11.4, 0.1, 6.3))
+porch_trim = trimmat([span(-8.4, 8.4, -13.25, -12.4, 6.3, 6.7), span(-8.3, 8.3, -13.1, -12.6, 7.3, 8.2), span(-8.35, -7.8, -13, -7.5, 7.3, 8.2), span(7.8, 8.35, -13, -7.5, 7.3, 8.2)])
+cupolas = trimmat([box(1.6, 1.6, 0.4, at=(x, -12.8, 8.7)) for x in [-8, -3, 3, 8]] + [revolve([(0, 8.85), (0.55, 8.85), (0.9, 9.3), (0.8, 9.9), (0.25, 10.4), (0.03, 11.4), (0, 11.4)], segs=6) | move(x, -12.8, 0) for x in [-8, -3, 3, 8]])
+
+# clock tower: brick shaft with plaster corner strips, a corbel flaring out to the clock stage
+TY = -5.1
+# front and both sides; the back of the tower is never seen
+def faces3(m) = [m, m | rot(0, 0, 90), m | rot(0, 0, 270)]
+def flare4(a, b, z0, z1) = cone(a / 2 * sqrt(2), b / 2 * sqrt(2), z1 - z0, segs=4, z0=z0) | rot(0, 0, 45)
+tower_wall = wallmat([box(6.2, 6.2, 24.6, z0=0), flare4(6.2, 7.5, 24.5, 26.8), box(6.8, 6.8, 5.8, z0=27.2)] | move(0, TY, 0))
+_mullion = union([span(-1.15, -0.8, -3.25, -3, 14.8, 23.6), span(0.8, 1.15, -3.25, -3, 14.8, 23.6)])
+_ogee = slab([(-1.9, 33.55), (1.9, 33.55), (1.75, 34.2), (0.9, 35), (0, 36.3), (-0.9, 35), (-1.75, 34.2)], 3.65, 0.6)
+_corners = [(-1, -1), (1, -1), (-1, 1), (1, 1)]
+_clockring = cyl(2, 0.3, segs=12, axis=y, at=(0, -3.5, 30.1))
+tower_trim = trimmat(faces3(_mullion) + faces3(_clockring) + [span(x * 2.85 - 0.45, x * 2.85 + 0.45, y * 2.85 - 0.45, y * 2.85 + 0.45, 14.8, 23.6) for (x, y) in _corners] + [box(8.1, 8.1, 0.7, z0=26.7), box(7.9, 7.9, 0.7, z0=32.8)] | move(0, TY, 0))
+tower_top = trimmat(faces3(_ogee) + [box(1.1, 1.1, 1.4, at=(x * 3.3, y * 3.3, 34.25)) for (x, y) in _corners] + [box(6.8, 6.8, 0.6, z0=14.1), box(6.9, 6.9, 0.6, z0=23.7)] | move(0, TY, 0))
+tower_drum = trimmat(cyl(3.2, 0.8, segs=12, z0=33.5) | move(0, TY, 0))
+_slit = slab(slit(-1.9, 0.32, 18.6, 20.4), 3.2, 0.3)
+_foot = [slab(slit(x, 0.6, 9.4, 12.2), 3.3, 0.3) for x in [-1.7, 0, 1.7]]
+tower_lights = lightsmat(faces3(union([_slit, _slit | move(1.9, 0, 0), _slit | move(3.8, 0, 0)])) + _foot | move(0, TY, 0))
+clock = clockmat(faces3(cyl(1.65, 0.3, segs=12, axis=y, at=(0, -3.6, 30.1))) | move(0, TY, 0))
+_hands = slab([(-0.12, 29.95), (1, 29.95), (1, 30.2), (0.12, 30.2), (0.12, 31.4), (-0.12, 31.4)], 3.82, 0.12)
+hands = lightsmat(faces3(_hands) | move(0, TY, 0))
+# copper dome, the open lantern on it and its dark cap
+tower_dome = domemat([revolve([(0, 34.2), (3, 34.2), (3.4, 35.1), (3.25, 36.2), (2.5, 37.2), (1.3, 37.8), (0, 37.8)], segs=12), cone(1.75, 0.95, 0.7, segs=8, z0=38.5), revolve([(0, 39.1), (0.95, 39.1), (0.75, 39.6), (0.2, 40), (0, 40)], segs=8)] | move(0, TY, 0))
+lantern = trimmat(cyl(0.95, 1, segs=8, z0=37.6) | move(0, TY, 0))
+
+# stair towers: a brick drum with the stair winding round it and an arcade above, a second drum and the dome
+SY = -7.4
+R = 3.3
+RC = R / cos(pi / 12)
+def drum(r, z0, z1) = cyl(r / cos(pi / 12), z1 - z0, segs=12, z0=z0) | rot(0, 0, 15)
+_S = 2 * R * tan(pi / 12)
+_st_wall = [drum(R, 0, 11.2), drum(2.75, 11.5, 16.3)]
+_st_lights = [slab(slit(0, 0.6, 6.8, 9.2), R + 0.06, 0.3) | rot(0, 0, k * 30) for k in range(-3, 4)] + [slab(slit(0, 0.4, 13.2, 14.8), 2.85, 0.3) | rot(0, 0, k * 30) for k in range(-2, 3)] + [slab(slit(0, 0.55, 2.2 + 0.7 * k, 3.4 + 0.7 * k), R + 0.06, 0.3) | rot(0, 0, k * 30) for k in range(-2, 3)]
+# the stair's balustrade climbs from left to right, one sloping panel per facet
+_rail = [slab([(-_S / 2, 0.95 + 0.7 * k), (_S / 2, 1.65 + 0.7 * k), (_S / 2, 2.15 + 0.7 * k), (-_S / 2, 1.45 + 0.7 * k)], R + 0.15, 0.4) | rot(0, 0, k * 30) for k in range(-1, 3)]
+_st_trim = [drum(3.55, 5.9, 6.7), drum(3.6, 10.9, 12), drum(3.15, 16, 17.2)]
+_st_dome = revolve([(0, 17.1), (2.65, 17.1), (3.05, 18.1), (2.95, 19.2), (2.2, 20.3), (1.1, 21), (0, 21.2)], segs=10)
+_st_tip = revolve([(0, 21), (0.5, 21), (0.2, 21.6), (0.4, 22), (0.03, 24), (0, 24)], segs=5)
+def both(m) = [m | move(-33.2, SY, 0), m | move(33.2, SY, 0)]
+stair_wall = wallmat(both(_st_wall))
+stair_lights = lightsmat(both(_st_lights))
+stair_trim = trimmat(both(_st_trim))
+stair_rail = trimmat(both(_rail))
+stair_dome = domemat(both(_st_dome))
+finials = tipmat(both(_st_tip) + [cone(0.22, 0.03, 1.4, segs=6, z0=39.8) | move(0, TY, 0)])
+
+# glow anchors (crown = the clock, crown_L/R = the stair-tower domes, tip = top of the clock tower)
+anchor_crown = box(0.5, 0.5, 0.5, at=(0, -9, 30.1)) | mat("anchor")
+anchor_crown_L = box(0.5, 0.5, 0.5, at=(-33.2, SY, 18.5)) | mat("anchor")
+anchor_crown_R = box(0.5, 0.5, 0.5, at=(33.2, SY, 18.5)) | mat("anchor")
+anchor_tip = box(0.5, 0.5, 0.5, at=(0, TY, 41.2)) | mat("anchor")
+# each node's origin at its own centre, so an anchor's node position is the point itself
+pivot("center")
