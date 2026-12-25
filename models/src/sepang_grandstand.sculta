@@ -1,0 +1,35 @@
+# Sepang's main grandstand, in metres, Z-up, in the circuit's own coordinates (+y = north) so it lands between the
+# twin straights without being placed by hand. Rebuild in this order:
+#   python3 models/src/sepang_facets.py
+#   run this script in Sculta with strict = false (the steel bars run into each other), and export every part
+#   (scene: true) to public/models/sepang_grandstand.glb
+#   python3 models/slim-glb.py public/models/sepang_grandstand.glb
+#
+# Material slots are placeholders. The page recolours them from the live palette:
+#   canopy   - the leaf-like fabric roofs
+#   seats    - the raked seating
+#   concrete - the tower and steelwork
+#   tip      - sphere and flagpole
+#   anchor   - tiny markers for the floodlight glows; the loader reads their positions and drops the meshes
+# load() paths are relative to the repo root.
+canopy_n = load("models/src/sepang_canopy_n.obj") | mat("canopy", color=(0.93, 0.87, 0.72))
+canopy_s = load("models/src/sepang_canopy_s.obj") | mat("canopy", color=(0.93, 0.87, 0.72))
+umbrella = load("models/src/sepang_umbrella.obj") | mat("canopy", color=(0.93, 0.87, 0.72))
+seats_n = load("models/src/sepang_seats_n.obj") | mat("seats", color=(0.25, 0.6, 0.4))
+seats_s = load("models/src/sepang_seats_s.obj") | mat("seats", color=(0.25, 0.6, 0.4))
+steel = load("models/src/sepang_steel.obj") | mat("concrete", color=(0.93, 0.93, 0.92))
+
+tower = cyl(7, 35, segs=10, z0=0, at=(335, -31, 0)) | mat("concrete", color=(0.93, 0.93, 0.92))
+balcony = cyl(13, 2.5, segs=16, z0=23, at=(335, -31, 0)) | mat("concrete", color=(0.93, 0.93, 0.92))
+seats_low = cone(22, 13, 9, segs=16, at=(335, -31, 4.5)) | mat("seats", color=(0.25, 0.6, 0.4))
+fascia = cyl(17, 3, segs=16, z0=11.5, at=(335, -31, 0)) | mat("concrete", color=(0.93, 0.93, 0.92))
+seats_high = cone(16, 9, 5, segs=16, at=(335, -31, 17)) | mat("seats", color=(0.25, 0.6, 0.4))
+tent = cone(13, 2.5, 9, segs=16, at=(335, -31, 47)) | mat("canopy", color=(0.93, 0.87, 0.72))
+sphere_ = icosphere(5, subdiv=1, at=(335, -31, 56)) | mat("tip", color=(0.7, 0.72, 0.75))
+pole = cone(1.3, 0.6, 18, segs=5, at=(335, -31, 68)) | mat("tip", color=(0.7, 0.72, 0.75))
+
+anchor_tip = box(0.5, 0.5, 0.5, at=(335, -31, 77)) | mat("anchor")
+anchor_umbrella = box(0.5, 0.5, 0.5, at=(335, -31, 57)) | mat("anchor")
+anchor_stand_n = box(0.5, 0.5, 0.5, at=(30, -40, 32)) | mat("anchor")
+anchor_stand_s = box(0.5, 0.5, 0.5, at=(30, -100, 32)) | mat("anchor")
+pivot("center")

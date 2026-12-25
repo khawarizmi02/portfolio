@@ -1,11 +1,13 @@
 // Low-poly KLIA and Sepang for the footer, seen from a raised three-quarter view.
-//   KLIA   – control tower, the terminal's hypar "forest" roof, contact pier with parked jets, and a runway with
+//   KLIA   – control tower, the terminal's arched "forest" roof, contact pier with parked jets, and a runway with
 //            a plane taking off every 16 s
-//   Sepang – the real circuit layout (traced from bacinger/f1-circuits, MIT), the twin straights with the
-//            leaf-canopy grandstand between them, and a car lapping it
+//   Sepang – the real circuit layout (traced from bacinger/f1-circuits, MIT), the grandstand between
+//            its twin straights, and a car lapping it
+// The control tower, terminal and grandstand are Sculta models (models/src/*.sculta); the rest is built here.
 // Oil palms fill the gaps. Weather, fog and lighting come from Skyline.
 import * as THREE from "three";
 import type GUI from "lil-gui";
+import { loadLandmark, type Landmark } from "./landmark";
 
 const flat = (o: THREE.MeshStandardMaterialParameters = {}) =>
   new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.85, ...o });
@@ -27,74 +29,18 @@ const SEPANG = [
 // puts the current values on the clipboard, ready to paste over this object.
 // prettier-ignore
 export const LAYOUT = {
-  grandstand: { x: 5.88, z: -1.19, rotation: 3.28, scale: 1, depth: 0.56 },
-  tower: { x: -1.5, z: -2.4, scale: 0.52 },
+  grandstand: { height: 2.3 },
+  terminal: { x: -6.4, z: -1.1, scale: 1 },
+  tower: { x: -1.5, z: -2.4, scale: 1.1 },
   kliaLabel: { x: -5.6, y: 2.5, z: -3.2 },
   sepangLabel: { x: 5.83, y: 2.1, z: -4.9 },
 };
 
 const TRACK_SCALE = 0.0078;
+// KLIA's models are in metres too, drawn larger than the circuit so the airport still reads
+const KLIA_SCALE = 0.0225;
 const TRACK_AT = new THREE.Vector3(5.1, 0, -1.7);
 const trackPoint = (x: number, z: number) => new THREE.Vector3(x * TRACK_SCALE, 0, z * TRACK_SCALE).add(TRACK_AT);
-
-// KLIA tower: slender shaft that flares into a torch-like cab, then a mast.
-function klTower(concrete: THREE.Material, glass: THREE.Material, tip: THREE.Material) {
-  const g = new THREE.Group();
-  const shaft = [
-    [0.26, 0],
-    [0.2, 1.2],
-    [0.16, 4.4],
-    [0.2, 4.7],
-    [0.36, 4.95],
-  ].map(([x, y]) => new THREE.Vector2(x, y));
-  g.add(new THREE.Mesh(new THREE.LatheGeometry(shaft, 10), concrete));
-  const cab = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.38, 0.42, 10), glass);
-  cab.position.y = 5.16;
-  const crown = [
-    [0.48, 0],
-    [0.4, 0.12],
-    [0.26, 0.3],
-    [0.12, 0.42],
-  ].map(([x, y]) => new THREE.Vector2(x, y));
-  const top = new THREE.Mesh(new THREE.LatheGeometry(crown, 10), concrete);
-  top.position.y = 5.37;
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.04, 1.1, 5), tip);
-  mast.position.y = 5.79 + 0.55;
-  g.add(cab, top, mast);
-  return g;
-}
-
-// One KLIA roof module: a square hyperbolic-paraboloid shell on a single column.
-function hyparGeo(size: number, rise: number) {
-  const g = new THREE.PlaneGeometry(size, size, 6, 6);
-  g.rotateX(-Math.PI / 2);
-  const p = g.attributes.position;
-  const h = size / 2;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i) / h,
-      z = p.getZ(i) / h;
-    p.setY(i, rise * (x * x - z * z));
-  }
-  g.computeVertexNormals();
-  return g;
-}
-
-// Sepang grandstand canopy: a pointed leaf, cupped across and tilted up toward the track.
-function leafGeo() {
-  const s = new THREE.Shape();
-  s.moveTo(0, -0.95);
-  s.quadraticCurveTo(0.62, 0, 0, 0.95);
-  s.quadraticCurveTo(-0.62, 0, 0, -0.95);
-  const g = new THREE.ShapeGeometry(s, 8);
-  const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i),
-      y = p.getY(i);
-    p.setXYZ(i, x, 0.9 * x * x + 0.22 * y, -y);
-  }
-  g.computeVertexNormals();
-  return g;
-}
 
 // Flat rounded rectangle on the ground, x0..x1 by zMin..zMax, facing up.
 function roundedRect(x0: number, zMin: number, x1: number, zMax: number, r: number) {
@@ -212,7 +158,10 @@ export function buildSouth(glow: (c: THREE.Color, size: number) => THREE.Sprite)
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
   const concrete = flat();
-  const roof = flat({ roughness: 0.5, metalness: 0.25, side: THREE.DoubleSide });
+  const roof = flat({ roughness: 0.5, metalness: 0.15 });
+  const skylight = flat({ roughness: 0.3, side: THREE.DoubleSide });
+  const canopy = flat({ roughness: 0.7 });
+  const seats = flat();
   const glass = flat({ roughness: 0.3, metalness: 0.4 });
   const tipMat = flat();
   const asphalt = new THREE.MeshStandardMaterial({ roughness: 1 });
@@ -233,47 +182,42 @@ export function buildSouth(glow: (c: THREE.Color, size: number) => THREE.Sprite)
   apronMesh.position.y = 0.004;
   group.add(apronMesh);
 
-  const tower = klTower(concrete, glass, tipMat);
-  tower.userData.tip = new THREE.Vector3(0, 6.9, 0);
+  const loads: Promise<unknown>[] = [];
+  const tower = new THREE.Group();
+  // lightning target (moved onto the model's own anchor once it loads)
+  tower.userData.tip = new THREE.Vector3(0, 2.93, 0);
   group.add(tower);
   // glows ride on the tower, so they follow it when it's moved or scaled
-  const cabGlow = glow(new THREE.Color("#e6f0ff"), 2.1);
-  cabGlow.position.set(0, 5.16, 0.2);
-  const beacon = glow(new THREE.Color("#ff6b5a"), 1.15);
-  beacon.position.set(0, 6.9, 0);
+  const cabGlow = glow(new THREE.Color("#e6f0ff"), 1.05);
+  cabGlow.position.set(0, 2.5, 0.1);
+  const beacon = glow(new THREE.Color("#ff6b5a"), 0.55);
+  beacon.position.set(0, 2.98, 0);
   tower.add(cabGlow, beacon);
   glows.push(cabGlow, beacon);
 
-  const terminal = new THREE.Group();
-  const M = 0.85;
-  const hypar = hyparGeo(M, 0.12);
-  const column = new THREE.CylinderGeometry(0.025, 0.04, 0.75, 5);
-  for (let i = 0; i < 6; i++)
-    for (let j = 0; j < 3; j++) {
-      const shell = new THREE.Mesh(hypar, roof);
-      shell.position.set(i * M, 0.8, j * M);
-      const col = new THREE.Mesh(column, concrete);
-      col.position.set(i * M, 0.38, j * M);
-      terminal.add(shell, col);
-    }
-  const hall = new THREE.Mesh(new THREE.BoxGeometry(6 * M - 0.25, 0.55, 3 * M - 0.25), glass);
-  hall.position.set(2.5 * M, 0.28, M);
-  terminal.add(hall);
-  terminal.position.set(-8.6, 0, -5);
-  group.add(terminal);
+  loads.push(
+    loadLandmark("/models/klia_tower.glb", KLIA_SCALE, { concrete, glass, roof }).then(({ group: model, anchors }) => {
+      tower.add(model);
+      tower.userData.tip = anchors.tip;
+      cabGlow.position.copy(anchors.cab);
+      beacon.position.copy(anchors.tip);
+    }),
+  );
 
-  // contact pier in front of the terminal, with jets parked nose-in
-  const pier = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.32, 0.42), glass);
-  pier.position.set(-6.4, 0.16, -1.2);
-  const link = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.28, 1.2), glass);
-  link.position.set(-6.4, 0.14, -2.0);
-  group.add(pier, link);
-  [-8.4, -6.9, -5.4, -3.9].forEach((x) => {
+  // terminal hall and contact pier, with jets parked nose-in at the pier's gates
+  const terminal = new THREE.Group();
+  group.add(terminal);
+  loads.push(
+    loadLandmark("/models/klia_terminal.glb", KLIA_SCALE, { concrete, glass, roof, lights: skylight }).then(
+      ({ group: model }) => terminal.add(model),
+    ),
+  );
+  [-150, -105, -60, 60, 105, 150].forEach((x) => {
     const p = plane(planeMat, accentMat);
     p.scale.setScalar(0.75);
     p.rotation.y = Math.PI / 2; // nose toward the pier
-    p.position.set(x, 0.1, -0.35);
-    group.add(p);
+    p.position.set(x * KLIA_SCALE + 0.17, 0.1, 1.1);
+    terminal.add(p);
   });
 
   const runway = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.02, 0.7), asphalt);
@@ -319,39 +263,29 @@ export function buildSouth(glow: (c: THREE.Color, size: number) => THREE.Sprite)
   startLine.position.copy(trackPoint(-147, 24)).setY(0.018);
   group.add(startLine);
 
-  // main grandstand, between the main straight and the back straight
+  // main grandstand: modelled in the circuit's own coordinates, so it lands between the twin straights by itself.
+  // Its height is exaggerated, or the canopies would be too low to read at the circuit's small scale.
   const grand = new THREE.Group();
-  const standShape = new THREE.Shape();
-  standShape.moveTo(0, 0);
-  standShape.lineTo(0.6, 0);
-  standShape.lineTo(0.6, 0.55);
-  standShape.lineTo(0, 0.08);
-  const stand = new THREE.ExtrudeGeometry(standShape, { depth: 2.6, bevelEnabled: false });
-  stand.rotateY(Math.PI / 2);
-  stand.translate(-1.3, 0, 0.3);
-  grand.add(new THREE.Mesh(stand, concrete));
-  const back = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.62, 0.12), glass);
-  back.position.set(0, 0.31, -0.36);
-  grand.add(back);
-  const leafG = leafGeo();
-  leafG.scale(0.46, 0.46, 0.46);
-  for (let i = 0; i < 8; i++) {
-    const x = -1.15 + i * 0.33;
-    const l = new THREE.Mesh(leafG, roof);
-    l.position.set(x, 0.95, 0.02);
-    l.rotation.y = (i % 2 ? 1 : -1) * 0.22;
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.98, 4), concrete);
-    mast.position.set(x, 0.49, -0.3);
-    grand.add(l, mast);
-  }
-  grand.userData.tip = new THREE.Vector3(0, 1.1, 0);
+  grand.position.copy(TRACK_AT);
+  // lightning target (moved onto the model's own anchor once it loads)
+  grand.userData.tip = new THREE.Vector3(2.61, 1.38, 0.24);
   group.add(grand);
-  [-0.9, 0, 0.9].forEach((x) => {
-    const f = glow(new THREE.Color("#fff3d6"), 0.7);
-    f.position.set(x, 1.3, -0.3);
+  const floods = ["umbrella", "stand_n", "stand_s"].map((name) => {
+    const f = glow(new THREE.Color("#fff3d6"), 0.5);
     grand.add(f);
     glows.push(f);
+    return { name, f };
   });
+  let stand: Landmark | null = null;
+  loads.push(
+    loadLandmark("/models/sepang_grandstand.glb", TRACK_SCALE, { canopy, seats, concrete, tip: tipMat }).then(
+      ({ group: model, anchors }) => {
+        grand.add(model);
+        stand = { group: model, anchors };
+        place();
+      },
+    ),
+  );
 
   const racer = car(accentMat, concrete);
   const tailLight = glow(new THREE.Color("#ff4d4d"), 0.3);
@@ -367,10 +301,17 @@ export function buildSouth(glow: (c: THREE.Color, size: number) => THREE.Sprite)
 
   const place = () => {
     const G = LAYOUT.grandstand,
+      K = LAYOUT.terminal,
       T = LAYOUT.tower;
-    grand.position.set(G.x, 0, G.z);
-    grand.rotation.y = G.rotation; // ≈ π: seats face the main straight
-    grand.scale.set(G.scale, G.scale, G.scale * G.depth);
+    if (stand) {
+      // only the model is stretched; the glows just move, so they stay round
+      const lift = new THREE.Vector3(1, G.height, 1);
+      stand.group.scale.copy(lift);
+      grand.userData.tip.copy(stand.anchors.tip).multiply(lift);
+      floods.forEach(({ name, f }) => f.position.copy(stand!.anchors[name]).multiply(lift));
+    }
+    terminal.position.set(K.x, 0, K.z);
+    terminal.scale.setScalar(K.scale);
     tower.position.set(T.x, 0, T.z);
     tower.scale.setScalar(T.scale);
     klia.sp.position.set(LAYOUT.kliaLabel.x, LAYOUT.kliaLabel.y, LAYOUT.kliaLabel.z);
@@ -383,14 +324,9 @@ export function buildSouth(glow: (c: THREE.Color, size: number) => THREE.Sprite)
       const f = gui.addFolder(name);
       Object.entries(ranges).forEach(([k, [lo, hi]]) => f.add(obj, k, lo, hi, 0.01).onChange(place));
     };
-    folder("Sepang grandstand", LAYOUT.grandstand, {
-      x: [0, 11],
-      z: [-6, 3],
-      rotation: [0, Math.PI * 2],
-      scale: [0.3, 2.5],
-      depth: [0.3, 2],
-    });
-    folder("KLIA tower", LAYOUT.tower, { x: [-11, 11], z: [-6, 3], scale: [0.2, 1.2] });
+    folder("Sepang grandstand", LAYOUT.grandstand, { height: [1, 3] });
+    folder("KLIA terminal", LAYOUT.terminal, { x: [-11, 11], z: [-6, 3], scale: [0.5, 1.5] });
+    folder("KLIA tower", LAYOUT.tower, { x: [-11, 11], z: [-6, 3], scale: [0.5, 2] });
     folder("KLIA label", LAYOUT.kliaLabel, { x: [-12, 12], y: [0, 5], z: [-8, 3] });
     folder("Sepang label", LAYOUT.sepangLabel, { x: [-12, 12], y: [0, 5], z: [-8, 3] });
     gui.add(
@@ -425,6 +361,14 @@ export function buildSouth(glow: (c: THREE.Color, size: number) => THREE.Sprite)
     const hex = (c: THREE.Color) => `#${c.getHexString()}`;
     concrete.color.copy(bg.clone().lerp(text, 0.36 * k));
     roof.color.copy(bg.clone().lerp(text, Math.min(0.7 * k, 0.88)));
+    roof.color.lerp(new THREE.Color("#7f9a86"), 0.45);
+    skylight.color.copy(bg.clone().lerp(text, 0.6 * k).lerp(new THREE.Color("#2a3340"), 0.35));
+    skylight.emissive.set("#ffd9a0");
+    skylight.emissiveIntensity = 0.9 * dark;
+    canopy.color.copy(bg.clone().lerp(new THREE.Color("#fff6e0"), 0.75 - 0.35 * dark));
+    canopy.emissive.set("#fff3d6");
+    canopy.emissiveIntensity = 0.18 * dark;
+    seats.color.copy(bg.clone().lerp(text, 0.2 * k).lerp(new THREE.Color("#2f8a5f"), 0.7));
     glass.color.copy(bg.clone().lerp(text, 0.45 * k).lerp(new THREE.Color("#8fb4d8"), 0.25));
     glass.emissive.set("#ffd9a0");
     glass.emissiveIntensity = 0.45 * dark;
@@ -464,5 +408,5 @@ export function buildSouth(glow: (c: THREE.Color, size: number) => THREE.Sprite)
     racer.rotation.y = Math.atan2(-tan.z, tan.x);
   };
 
-  return { group, glows, targets: [tower, grand], retheme, animate, addTweaks };
+  return { group, glows, loads, targets: [tower, grand], retheme, animate, addTweaks };
 }

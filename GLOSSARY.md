@@ -15,7 +15,7 @@ _Avoid_: south scene, panorama
 ## Models
 
 **Landmark**:
-A model of a real, recognisable building or structure (Petronas Twin Towers, Merdeka 118, Menara KL, Sultan Abdul Samad Building, KLIA control tower, KLIA terminal roof, Sepang grandstand). Landmarks have to be recognisable at a glance.
+A model of a real, recognisable building or structure (Petronas Twin Towers, Merdeka 118, Menara KL, Sultan Abdul Samad Building, KLIA control tower, KLIA terminal, Sepang grandstand). Landmarks have to be recognisable at a glance.
 _Avoid_: building, hero model
 
 **Prop**:
