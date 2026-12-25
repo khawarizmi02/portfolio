@@ -51,12 +51,18 @@
   font-size: 13px;
 }
 
-/* five short cards in a row; back to a plain list on phones */
+/* five short cards: 5 across, then 3 above 2 with both rows full, then a plain list on phones */
 @media (min-width: 721px) {
   .kj-skills-wide {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: 20px 28px;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 28px;
+  }
+  .kj-skills-wide .kj-skill {
+    grid-column: span 2;
+  }
+  .kj-skills-wide .kj-skill:nth-child(n + 4) {
+    grid-column: span 3;
   }
   .kj-skills-wide .kj-skill {
     flex-direction: column;
@@ -70,6 +76,14 @@
   }
   .kj-skills-wide .kj-skill-name::after {
     content: none;
+  }
+}
+@media (min-width: 940px) {
+  .kj-skills-wide {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .kj-skills-wide .kj-skill:nth-child(n) {
+    grid-column: auto;
   }
 }
 
