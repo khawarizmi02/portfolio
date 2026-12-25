@@ -1,43 +1,42 @@
 #!/usr/bin/env python3
-"""Generate Merdeka 118's faceted shell, spire and neon grid as explicit triangles, for merdeka118.sculta.
+"""Generate Merdeka 118's faceted shell, core, spire and neon grid as closed triangle meshes, for merdeka118.sculta.
 
     python3 models/src/merdeka118_facets.py
 
 Writes, next to this script:
   merdeka118_glass.obj – the shell
+  merdeka118_core.obj  – the dark wall at the back of the slot
   merdeka118_tip.obj   – the spire
   merdeka118_neon.obj  – thin bars along the shell's folds: the night-time neon grid
 
-The tower's plan is a set of triangular facets that turn as it rises, so every few storeys the outline changes and
-the faces fold. Here that is a stack of outlines (RINGS), each a convex polygon measured at a height where the facets
-fold. The outlines and roof heights were measured from Brady Cloud's Merdeka 118 model on 3D Warehouse; none of its
-geometry is used. Consecutive outlines are zipped together with triangles, which gives the folded faces. The roof is cut on a
-slant that rises toward the corner the spire stands on.
+Shape read off photographs (heights scaled from the 679 m tip). The tower is mirrored about x = 0. The slot that runs
+its full height, with the spire standing in it, faces +y. It rises in three tiers split by belts. On the -y corner a
+wide triangle and a sharp point swap places at each belt, so tall triangles interlock up the tower; the side corners
+pinch in halfway up each tier. The crown slopes up from the side corners to the slot.
 """
 import math
 import os
 
 OUT = os.path.dirname(os.path.abspath(__file__))
 
-# (height m, outline as (x, y) corners in m, counter-clockwise). The outlines at 78, 233 and 389 m are where the
-# facets fold inward; the others are where they fold outward.
-RINGS = [
-    (0.0, [(-25.2, -17.1), (5.5, -30.6), (36.2, -8.1), (21.7, 32.9), (9.2, 38.4), (-29.4, 20.8)]),
-    (78.0, [(-24.3, -26.2), (-1.8, -36.0), (28.9, -13.5), (18.5, 29.9), (1.9, 33.0), (-28.4, 11.7)]),
-    (153.5, [(-23.3, -35.1), (-9.1, -41.4), (29.0, -20.9), (21.8, 32.7), (9.1, 38.3), (-36.0, 5.2)]),
-    (233.0, [(-24.3, -26.2), (-1.8, -36.0), (28.9, -13.5), (18.5, 29.9), (1.9, 33.0), (-28.4, 11.7)]),
-    (308.5, [(-21.5, -35.8), (-4.2, -37.8), (36.0, -8.3), (20.6, 33.1), (9.0, 38.2), (-28.8, 15.6)]),
-    (389.0, [(-24.3, -26.2), (-1.8, -36.0), (28.9, -13.5), (18.5, 29.9), (1.9, 33.0), (-28.4, 11.7)]),
-    (453.5, [(-25.1, -18.6), (4.3, -31.5), (29.1, -22.2), (23.3, 30.8), (-34.8, 6.1)]),
+# Right-hand half of the outline at each level, (x, y) in m. "s" is the corner opposite the slot: on the axis it is a
+# sharp point, otherwise a flat edge as wide as twice x. "a" is the side corner's front edge (sharp levels only), "e"
+# the side corner, "n" the slot's lip, "i" the slot's inner corner (narrower than the lip). "m" is the pinch halfway up to the next level.
+LEVELS = [
+    dict(z=0, s=(17, -39), e=(48, 0), n=(9, 41), i=(5, 27), m=(38, -3, 84)),
+    dict(z=165, s=(0, -42), a=(29, -14), e=(39, 3), n=(7, 36), i=(4, 24), m=(31.5, -2, 241)),
+    dict(z=317, s=(14, -31), e=(38, 1), n=(7, 35), i=(4, 23), m=(30, -2, 398)),
+    dict(z=478, s=(0, -36), a=(25, -12), e=(36, 3), n=(6, 32), i=(3.5, 21)),
 ]
-SPIRE = (12.7, 27.5)  # where the spire stands, near the roof's high corner
-ROOF_LOW, ROOF_HIGH = 466.0, 537.0  # the slanted roof's lowest and highest edge
-CROWN_PULL = 0.2  # how far the crown's top edge leans in toward the spire
-SPIRE_TOP = 655.0
+PARAPET = dict(s=488, a=482, e=484, n=528, i=521)  # crown top above the last level
+ROOF_Z = 480.0  # the roof deck sits down behind the parapet
 
-FOLD = math.radians(10)  # an edge counts as a fold if its faces meet at more than this
-NEON = 0.6  # half-thickness of a neon bar, m
-TRIM = 1.0  # m left off each end of a bar, so bars meeting at a corner don't overlap
+SPIRE_AT = (0.0, 28.0)
+# (height, radius); each ring is turned 45 degrees from the one below, so the spire is faceted like the tower
+SPIRE = [(500, 5.4), (546, 5.0), (584, 3.6), (620, 2.9), (652, 1.8), (679, 0.7)]
+
+NEON = 0.75  # half-thickness of a neon bar, m
+TRIM = 1.2  # m left off each end of a bar, so bars meeting at a corner don't overlap
 
 
 def sub(a, b):
@@ -48,128 +47,140 @@ def cross(a, b):
     return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
 
 
-def dot(a, b):
-    return sum(x * y for x, y in zip(a, b))
-
-
 def unit(a, length=1.0):
-    n = math.sqrt(dot(a, a)) or 1.0
+    n = math.sqrt(sum(x * x for x in a)) or 1.0
     return tuple(x / n * length for x in a)
 
 
-def save_obj(path, verts, faces):
-    with open(path, "w") as fh:
+def mirror(p):
+    return (-p[0], p[1], p[2])
+
+
+def save(name, tris):
+    """Write triangles of points as an OBJ, sharing equal points and dropping triangles that collapse."""
+    index, faces = {}, []
+    for t in tris:
+        f = [index.setdefault(tuple(round(c, 3) + 0.0 for c in p), len(index)) for p in t]
+        if len(set(f)) == 3:
+            faces.append(f)
+    edges = {(f[k], f[(k + 1) % 3]) for f in faces for k in range(3)}
+    assert len(edges) == 3 * len(faces) and all((b, a) in edges for a, b in edges), f"{name} is not closed"
+    with open(os.path.join(OUT, f"merdeka118_{name}.obj"), "w") as fh:
         fh.write("# generated by merdeka118_facets.py, do not edit\n")
-        fh.writelines(f"v {x:.3f} {y:.3f} {z:.3f}\n" for x, y, z in verts)
-        fh.writelines(f"f {a + 1} {b + 1} {c + 1}\n" for a, b, c in faces)
+        fh.writelines("v %g %g %g\n" % p for p in index)
+        fh.writelines("f %d %d %d\n" % tuple(i + 1 for i in f) for f in faces)
+    print(f"{name}: {len(faces)} triangles")
 
 
-def angle(p):
-    return math.atan2(p[1], p[0]) % (2 * math.pi)
+def quad(a, b, c, d):
+    return [(a, b, c), (a, c, d)]
 
 
-def zip_rings(a, b, faces):
-    """Join two closed rings of vertex indices (each sorted by angle) with triangles, walking both by angle."""
-    i = j = 0
-    na, nb = len(a), len(b)
-    while i < na or j < nb:
-        ta = angle(verts[a[(i + 1) % na]]) + (2 * math.pi if i + 1 >= na else 0)
-        tb = angle(verts[b[(j + 1) % nb]]) + (2 * math.pi if j + 1 >= nb else 0)
-        if j >= nb or (i < na and ta <= tb):
-            faces.append((a[i % na], a[(i + 1) % na], b[j % nb]))
-            i += 1
+def at(level, key, z=None):
+    x, y = level[key][:2]
+    return (float(x), float(y), float(level["z"] if z is None else z))
+
+
+def shell():
+    """Right half, counter-clockwise seen from outside, then its mirror image. Also returns the fold lines."""
+    t, folds = [], []
+    for lo, hi in zip(LEVELS, LEVELS[1:]):
+        m = tuple(map(float, lo["m"]))
+        sharp, flat = (lo, hi) if "a" in lo else (hi, lo)
+        S, a, s = at(sharp, "s"), at(sharp, "a"), at(flat, "s")
+        axis = (0.0, s[1], s[2])  # middle of the flat edge, so the front triangle splits on the mirror line
+        if sharp is hi:
+            t += [(axis, s, S), (s, a, S), (s, m, a), (s, at(lo, "e"), m), (m, at(hi, "e"), a)]
         else:
-            faces.append((a[i % na], b[(j + 1) % nb], b[j % nb]))
-            j += 1
+            t += [(axis, S, s), (S, a, s), (a, m, s), (a, at(lo, "e"), m), (m, at(hi, "e"), s)]
+        e0, e1, n0, n1 = at(lo, "e"), at(hi, "e"), at(lo, "n"), at(hi, "n")
+        t += [(e0, n0, m), (m, n0, n1), (m, n1, e1)]
+        t += quad(n0, at(lo, "i"), at(hi, "i"), n1)
+        t += quad(at(lo, "i"), (0.0, *at(lo, "i")[1:]), (0.0, *at(hi, "i")[1:]), at(hi, "i"))
+        folds += [(s, S), (s, a), (a, m), (m, at(lo, "e")), (m, at(hi, "e")), (s, m), (n0, n1)]
+
+    # crown: the parapet carries the last outline up to the sloping top edge
+    top = LEVELS[-1]
+    keys = ["s", "a", "e", "n", "i"]
+    low = [at(top, k) for k in keys]
+    high = [at(top, k, PARAPET[k]) for k in keys]
+    low.append((0.0, *low[-1][1:]))
+    high.append((0.0, *high[-1][1:]))
+    for k in range(len(low) - 1):
+        t += quad(low[k], low[k + 1], high[k + 1], high[k])
+    # roof: falls from the parapet to a point on the mirror line
+    deck = (0.0, -8.0, ROOF_Z)
+    t += [(high[k], high[k + 1], deck) for k in range(len(high) - 1)]
+    # underside
+    base = LEVELS[0]
+    ring = [(0.0, float(base["s"][1]), 0.0)] + [at(base, k) for k in ("s", "e", "n", "i")]
+    ring.append((0.0, *ring[-1][1:]))
+    t += [(ring[k + 1], ring[k], (0.0, 0.0, 0.0)) for k in range(len(ring) - 1)]
+
+    folds += [(high[k], high[k + 1]) for k in range(3)] + [(low[2], high[2]), (low[3], high[3]), (low[0], high[0])]
+    for lv in LEVELS[1:]:  # belts
+        ks = [k for k in ("s", "a", "e", "n") if k in lv]
+        folds += [(at(lv, p), at(lv, q)) for p, q in zip(ks, ks[1:])]
+        if "a" not in lv:
+            folds.append((mirror(at(lv, "s")), at(lv, "s")))
+    t += [tuple(mirror(p) for p in (c, b, a)) for a, b, c in t]
+    both = {}
+    for p, q in folds:
+        for e in ((p, q), (mirror(p), mirror(q))):
+            both.setdefault(frozenset(e), e)
+    return t, list(both.values())
 
 
-def roof_height(x, y):
-    """The slanted roof: lowest on the side away from the spire, rising to its highest at the spire's corner."""
-    u = unit((SPIRE[0], SPIRE[1], 0.0))
-    d = x * u[0] + y * u[1]
-    lo = min(p[0] * u[0] + p[1] * u[1] for p in RINGS[-1][1])
-    hi = max(p[0] * u[0] + p[1] * u[1] for p in RINGS[-1][1])
-    return ROOF_LOW + (ROOF_HIGH - ROOF_LOW) * (d - lo) / (hi - lo)
+def stack(rings):
+    """Closed solid through a list of equal-length counter-clockwise rings."""
+    t, n = [], len(rings[0])
+    for lo, hi in zip(rings, rings[1:]):
+        for k in range(n):
+            t += [(lo[k], lo[(k + 1) % n], hi[k]), (lo[(k + 1) % n], hi[(k + 1) % n], hi[k])]
+    for k in range(1, n - 1):
+        t += [(rings[0][0], rings[0][k + 1], rings[0][k]), (rings[-1][0], rings[-1][k], rings[-1][k + 1])]
+    return t
 
 
-def ring_verts(z, pts):
-    pts = sorted(pts, key=angle)
-    start = len(verts)
-    verts.extend((x, y, z) for x, y in pts)
-    return list(range(start, start + len(pts)))
+def core():
+    rings = []
+    for lv in LEVELS:
+        x, y = lv["i"]
+        z = 516.0 if lv is LEVELS[-1] else float(lv["z"])
+        rings.append([(-x + 0.2, y - 1.0, z), (x - 0.2, y - 1.0, z), (x - 0.2, y + 3.0, z), (-x + 0.2, y + 3.0, z)])
+    return stack(rings)
 
 
-verts = []
+def spire():
+    rings = []
+    for lvl, (z, r) in enumerate(SPIRE):
+        turn = lvl * math.pi / 4
+        rings.append([(SPIRE_AT[0] + r * math.cos(turn + k * math.pi / 2),
+                       SPIRE_AT[1] + r * math.sin(turn + k * math.pi / 2), float(z)) for k in range(4)])
+    return stack(rings)
 
 
-def main():
-    glass = []
-    rings = [ring_verts(z, pts) for z, pts in RINGS]
-    for a, b in zip(rings, rings[1:]):
-        zip_rings(a, b, glass)
-    # crown: the last outline, leaned in toward the spire, cut by the slanted roof
-    top = []
-    for x, y in sorted(RINGS[-1][1], key=angle):
-        tx, ty = x + (SPIRE[0] - x) * CROWN_PULL, y + (SPIRE[1] - y) * CROWN_PULL
-        top.append((tx, ty, roof_height(tx, ty)))
-    start = len(verts)
-    verts.extend(top)
-    top_ring = list(range(start, start + len(top)))
-    zip_rings(rings[-1], top_ring, glass)
-    # roof: a fan from the middle of its top edge
-    cx = sum(p[0] for p in top) / len(top)
-    cy = sum(p[1] for p in top) / len(top)
-    verts.append((cx, cy, roof_height(cx, cy)))
-    mid = len(verts) - 1
-    roof = [(top_ring[n], top_ring[(n + 1) % len(top_ring)], mid) for n in range(len(top_ring))]
-    # base: a fan closing the bottom
-    base = rings[0]
-    bc = (sum(verts[i][0] for i in base) / len(base), sum(verts[i][1] for i in base) / len(base), 0.0)
-    verts.append(bc)
-    bottom = [(base[(n + 1) % len(base)], base[n], len(verts) - 1) for n in range(len(base))]
-    save_obj(os.path.join(OUT, "merdeka118_glass.obj"), verts, glass + roof + bottom)
-
-    # spire: a slim square needle from the roof's high corner
-    sz = roof_height(*SPIRE) - 2
-    sv, sf = [], []
-    for z, r in ((sz, 3.2), (sz + 40, 2.0), (SPIRE_TOP, 0.0)):
-        sv += [(SPIRE[0] + r * math.cos(k * math.pi / 2), SPIRE[1] + r * math.sin(k * math.pi / 2), z) for k in range(4)]
-    for lvl in range(2):
-        for k in range(4):
-            a, b = lvl * 4 + k, lvl * 4 + (k + 1) % 4
-            sf += [(a, b, b + 4), (a, b + 4, a + 4)]
-    sf += [(0, 2, 1), (0, 3, 2)]
-    save_obj(os.path.join(OUT, "merdeka118_tip.obj"), sv, sf)
-
-    # neon: every shell edge where two faces fold, plus the outlines where the facets change
-    normal = {f: unit(cross(sub(verts[f[1]], verts[f[0]]), sub(verts[f[2]], verts[f[0]]))) for f in glass}
-    edges = {}
-    for f in glass:
-        for a, b in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0])):
-            edges.setdefault((min(a, b), max(a, b)), []).append(f)
-    lines = []
-    for (a, b), fs in edges.items():
-        if len(fs) == 2 and dot(normal[fs[0]], normal[fs[1]]) < math.cos(FOLD):
-            lines.append((verts[a], verts[b]))
-    nv, nf = [], []
-    for p, q in lines:
+def neon(folds):
+    t = []
+    for p, q in folds:
         d = unit(sub(q, p))
-        o = unit(((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, 0.0), NEON)  # off the glass, away from the axis
+        mid = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, 0.0)
+        o = unit(mid, NEON * 0.6)  # proud of the glass, away from the axis
         p = tuple(p[n] + o[n] + d[n] * TRIM for n in range(3))
         q = tuple(q[n] + o[n] - d[n] * TRIM for n in range(3))
         s1 = unit(cross(d, (0, 0, 1)) if abs(d[2]) < 0.99 else (1.0, 0.0, 0.0), NEON)
         s2 = unit(cross(d, s1), NEON)
-        start = len(nv)
+        ends = []
         for e in (p, q):
-            for k in range(3):
-                c, s = math.cos(k * 2 * math.pi / 3), math.sin(k * 2 * math.pi / 3)
-                nv.append(tuple(e[n] + c * s1[n] + s * s2[n] for n in range(3)))
-        for n in range(3):
-            m = (n + 1) % 3
-            nf += [(start + n, start + m, start + 3 + m), (start + n, start + 3 + m, start + 3 + n)]
-    save_obj(os.path.join(OUT, "merdeka118_neon.obj"), nv, nf)
-    print(f"glass {len(glass) + len(roof) + len(bottom)} tris, spire {len(sf)} tris, neon {len(lines)} bars")
+            ends.append([tuple(e[n] + math.cos(k * 2 * math.pi / 3) * s1[n] + math.sin(k * 2 * math.pi / 3) * s2[n]
+                               for n in range(3)) for k in range(3)])
+        t += stack(ends)
+    return t
 
 
 if __name__ == "__main__":
-    main()
+    glass, folds = shell()
+    save("glass", glass)
+    save("core", core())
+    save("tip", spire())
+    save("neon", neon(folds))

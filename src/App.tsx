@@ -775,9 +775,6 @@ function App(): React.ReactElement {
             </div>
             <span style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>© 2026 Khawarizmi Jefri · Kuala Lumpur</span>
           </div>
-          <p style={{ margin: "14px 0 0", fontSize: 11, color: "var(--color-neutral-600)" }}>
-            Merdeka 118 shape referenced from Brady Cloud's 3D Warehouse model.
-          </p>
         </div>
       </footer>
     </div>
