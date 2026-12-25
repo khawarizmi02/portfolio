@@ -1,5 +1,6 @@
 // 3D effects built from CSS transforms only: no WebGL, crisp text, nearly free to render.
 import { useEffect, useRef, useState } from "react";
+import { CardGlass } from "../weather/CardGlass";
 import "./css3d.css";
 
 const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -74,6 +75,7 @@ export function DepthPortrait({
         <div className="kj-depth-photo">
           <img src={src} alt={alt} />
           <div className="kj-depth-fade" />
+          <CardGlass />
         </div>
         {chips.map((c) => (
           <span

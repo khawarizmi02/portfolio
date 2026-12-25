@@ -4,6 +4,7 @@ import { KICKERS, headlineFor, iconFor, labelFor } from "./conditions";
 import { minutesOf, phaseAt } from "./phases";
 import { classify, describeCode } from "./useKLWeather";
 import { useWeather } from "./WeatherProvider";
+import { CardGlass } from "./CardGlass";
 
 const Skyline = lazy(() => import("./Skyline"));
 
@@ -131,6 +132,7 @@ function WeatherCard() {
   return (
     <div
       style={{
+        position: "relative",
         background: "var(--color-surface)",
         borderRadius: "var(--radius-lg)",
         boxShadow: "var(--shadow-md)",
@@ -197,6 +199,7 @@ function WeatherCard() {
           </div>
         </>
       )}
+      <CardGlass overText />
     </div>
   );
 }
