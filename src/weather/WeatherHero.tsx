@@ -109,10 +109,10 @@ function Pitch({ openToWork }: { openToWork: boolean }) {
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 4 }}>
         <a
           className="btn btn-primary"
-          href="mailto:khawarizmijefri02@gmail.com?subject=Let%27s%20build%20something"
+          href="mailto:khawarizmijefri02@gmail.com?subject=Hello%20from%20your%20website"
           style={{ padding: "10px 20px", fontSize: 15 }}
         >
-          Let's talk about your project <i className="ph ph-arrow-right" />
+          Let's talk <i className="ph ph-arrow-right" />
         </a>
         <a className="btn btn-secondary" href="#work" style={{ padding: "10px 20px", fontSize: 15 }}>
           See my work
