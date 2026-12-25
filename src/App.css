@@ -37,6 +37,7 @@ a:hover { color: var(--color-accent-300); }
   /* the menu takes two rows: name and email button, then the section links */
   .nav {
     flex-wrap: wrap;
+    justify-content: center; /* centres the links; the logo's auto margin keeps the first row apart */
     gap: 6px 12px;
   }
   .nav-brand { white-space: nowrap; }
@@ -49,7 +50,7 @@ a:hover { color: var(--color-accent-300); }
   }
   .kj-nav-links a:not(.btn) {
     order: 3;
-    padding: 4px 0;
+    padding: 4px 6px;
   }
 }
 
