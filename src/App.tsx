@@ -439,7 +439,8 @@ function App(): React.ReactElement {
           </div>
           <div
             ref={reveal}
-            style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 20, marginBottom: 56 }}
+            className="kj-steps"
+            style={{ gap: 20, marginBottom: 56 }}
           >
             {[
               { n: "01", title: "Scope", desc: "A short call. You explain the problem in plain words; I turn it into a plan with a real timeline." },

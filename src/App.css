@@ -20,6 +20,15 @@ a:hover { color: var(--color-accent-300); }
 /* the portrait card sways in 3D, and its near edge can swing past a narrow screen */
 #about { overflow-x: clip; }
 
+/* the four freelance steps: 4 across, then 2 by 2, then one per row, so none is left alone on a row */
+.kj-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1000px) {
+  .kj-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .kj-steps { grid-template-columns: minmax(0, 1fr); }
+}
+
 .kj-nav-links {
   display: flex;
   align-items: center;
