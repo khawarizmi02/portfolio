@@ -27,8 +27,8 @@ function cssColor(varName: string) {
 }
 
 /* ── geometry ── */
-// Merdeka 118's model is turned in plan; this faces it the way it's seen from Dataran Merdeka (radians about Y)
-const MERDEKA_TURN = 0;
+// Turn Merdeka 118 so the camera sees both its sloped crown and the triangles on its front corner (radians about Y)
+const MERDEKA_TURN = (75 * Math.PI) / 180;
 // Menara KL stands on Bukit Nanas. The hill stays in code; the tower is a Sculta model loaded onto its top.
 const NANAS_TOP = 0.42;
 function bukitNanas(mat: THREE.Material) {
@@ -204,7 +204,7 @@ export default function Skyline({ cond, phase, view = "hero" }: { cond: Conditio
     // landmarks. Those modelled in Sculta load as .glb; the canvas stays hidden until they're in (see fade-in below).
     const landmarkLoads: Promise<unknown>[] = [];
     // Sculta models are in metres. Petronas is 452 m to the tip → 5.9 units; every landmark shares the scale, so
-    // their real heights stay in proportion (Merdeka 118 comes out about 1.45× taller).
+    // their real heights stay in proportion (Merdeka 118 comes out about 1.5× taller).
     const METRES = 5.9 / 452;
     const klccLightsMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.3, metalness: 0.2 });
     const klcc = new THREE.Group();
@@ -220,15 +220,15 @@ export default function Skyline({ cond, phase, view = "hero" }: { cond: Conditio
     const klGlassMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.3, metalness: 0.3 });
     const menara = bukitNanas(bodyMat);
     menara.position.set(3.6, 0, -2.2);
-    // Merdeka 118: a faceted glass shell with neon bars along its folds. The bars are open-ended, so the materials
-    // draw both sides.
-    const glassMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.25, metalness: 0.55, side: THREE.DoubleSide });
-    const merdekaNeonMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.4, side: THREE.DoubleSide });
+    // Merdeka 118: a faceted glass shell with neon bars along its folds, and a dark slot up the corner under the spire
+    const glassMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.25, metalness: 0.55 });
+    const merdekaCoreMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.7 });
+    const merdekaNeonMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.4 });
     const merdeka = new THREE.Group();
     merdeka.position.set(-3.3, 0, -5);
     merdeka.rotation.y = MERDEKA_TURN;
     // lightning target and crown glow (moved onto the model's own anchors once it loads)
-    merdeka.userData.tip = new THREE.Vector3(0, 8.55, 0);
+    merdeka.userData.tip = new THREE.Vector3(0, 8.86, 0);
     // Sultan Abdul Samad: brick and cream plaster, red tiles, copper domes; the verandahs and clock light up at night
     const sasWallMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.9 });
     const sasTrimMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.8 });
@@ -284,15 +284,18 @@ export default function Skyline({ cond, phase, view = "hero" }: { cond: Conditio
           menara.updateMatrixWorld();
           glows[2].position.copy(menara.localToWorld(anchors.crown.clone().add(group.position)));
         }),
-        loadLandmark("/models/merdeka118.glb", METRES, { glass: glassMat, lights: merdekaNeonMat, tip: tipMat }).then(
-          ({ group, anchors }) => {
-            if (disposed) return;
-            merdeka.add(group);
-            merdeka.userData.tip = anchors.tip;
-            merdeka.updateMatrixWorld();
-            glows[3].position.copy(merdeka.localToWorld(anchors.crown.clone()));
-          },
-        ),
+        loadLandmark("/models/merdeka118.glb", METRES, {
+          glass: glassMat,
+          core: merdekaCoreMat,
+          lights: merdekaNeonMat,
+          tip: tipMat,
+        }).then(({ group, anchors }) => {
+          if (disposed) return;
+          merdeka.add(group);
+          merdeka.userData.tip = anchors.tip;
+          merdeka.updateMatrixWorld();
+          glows[3].position.copy(merdeka.localToWorld(anchors.crown.clone()));
+        }),
         loadLandmark("/models/sultan_abdul_samad.glb", METRES * SAS_ENLARGE, {
           wall: sasWallMat,
           trim: sasTrimMat,
@@ -492,6 +495,7 @@ export default function Skyline({ cond, phase, view = "hero" }: { cond: Conditio
       klGlassMat.emissiveIntensity = state.windows * 1.5;
       glassMat.emissive.set("#a9c8f0");
       glassMat.emissiveIntensity = 0.2 * dark;
+      merdekaCoreMat.color.copy(glassMat.color).lerp(new THREE.Color("#141c28"), 0.65);
       // Merdeka's fold lines: pale seams by day, a neon grid after dark
       merdekaNeonMat.color.copy(bg.clone().lerp(text, 0.75 * k).lerp(new THREE.Color("#dbe8ff"), 0.3));
       merdekaNeonMat.emissive.copy(accent.clone().lerp(new THREE.Color("#ffffff"), 0.35));
