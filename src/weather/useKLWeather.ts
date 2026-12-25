@@ -1,12 +1,14 @@
 // Live Kuala Lumpur weather from Open-Meteo. Free, no API key, CORS-enabled.
 // The last reading is cached in localStorage so returning visitors don't see the theme switch after load.
 import { useEffect, useState } from "react";
+import { minutesOf } from "./phases";
 
 const KL = "latitude=3.139&longitude=101.6869&timezone=Asia%2FKuala_Lumpur";
 const WEATHER_URL =
   `https://api.open-meteo.com/v1/forecast?${KL}` +
-  "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,cloud_cover,precipitation,wind_speed_10m" +
-  "&hourly=temperature_2m,weather_code,is_day&forecast_hours=8";
+  "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,cloud_cover,precipitation,wind_speed_10m" +
+  "&hourly=temperature_2m,weather_code&forecast_hours=8" +
+  "&daily=sunrise,sunset&forecast_days=1";
 const AIR_URL = `https://air-quality-api.open-meteo.com/v1/air-quality?${KL}&current=us_aqi,pm2_5`;
 
 export type Condition = "clear" | "cloudy" | "rain" | "storm" | "haze";
@@ -17,13 +19,13 @@ export type KLWeather = {
   feelsLike: number;
   humidity: number;
   code: number;
-  isDay: boolean;
+  sun: { sunrise: number; sunset: number }; // minutes after midnight, KL time
   cloudCover: number;
   precipitation: number;
   wind: number;
   aqi: number | null;
   pm25: number | null;
-  hourly: { time: string; temp: number; code: number; isDay: boolean }[];
+  hourly: { time: string; temp: number; code: number }[];
 };
 
 export const CONDITIONS: Condition[] = ["clear", "cloudy", "rain", "storm", "haze"];
@@ -49,7 +51,7 @@ export function describeCode(code: number): string {
   return `code ${code}`;
 }
 
-const CACHE_KEY = "kl-weather";
+const CACHE_KEY = "kl-weather-2";
 const CACHE_MAX_AGE = 60 * 60 * 1000;
 
 function readCache(): KLWeather | null {
@@ -91,7 +93,7 @@ export function useKLWeather() {
           feelsLike: c.apparent_temperature,
           humidity: c.relative_humidity_2m,
           code: c.weather_code,
-          isDay: c.is_day === 1,
+          sun: { sunrise: minutesOf(w.daily.sunrise[0]), sunset: minutesOf(w.daily.sunset[0]) },
           cloudCover: c.cloud_cover,
           precipitation: c.precipitation,
           wind: c.wind_speed_10m,
@@ -101,7 +103,6 @@ export function useKLWeather() {
             time: t,
             temp: w.hourly.temperature_2m[i],
             code: w.hourly.weather_code[i],
-            isDay: w.hourly.is_day[i] === 1,
           })),
         };
         setData(next);

@@ -421,27 +421,27 @@ export function buildSouth(glow: (c: THREE.Color, size: number) => THREE.Sprite)
     group.add(p);
   }
 
-  const retheme = (bg: THREE.Color, text: THREE.Color, accent: THREE.Color, day: boolean, k: number) => {
+  const retheme = (bg: THREE.Color, text: THREE.Color, accent: THREE.Color, dark: number, k: number) => {
     const hex = (c: THREE.Color) => `#${c.getHexString()}`;
     concrete.color.copy(bg.clone().lerp(text, 0.36 * k));
     roof.color.copy(bg.clone().lerp(text, Math.min(0.7 * k, 0.88)));
     glass.color.copy(bg.clone().lerp(text, 0.45 * k).lerp(new THREE.Color("#8fb4d8"), 0.25));
     glass.emissive.set("#ffd9a0");
-    glass.emissiveIntensity = day ? 0 : 0.45;
+    glass.emissiveIntensity = 0.45 * dark;
     tipMat.color.copy(accent);
     tipMat.emissive.copy(accent);
-    tipMat.emissiveIntensity = day ? 0.15 : 1.2;
+    tipMat.emissiveIntensity = 0.15 + 1.05 * dark;
     asphalt.color.copy(bg.clone().lerp(new THREE.Color(0x000000), 0.55).lerp(text, 0.06));
-    paint.color.copy(new THREE.Color(0xffffff).lerp(bg, day ? 0.05 : 0.3));
+    paint.color.copy(new THREE.Color(0xffffff).lerp(bg, 0.05 + 0.25 * dark));
     apron.color.copy(bg.clone().lerp(text, 0.14 * k));
-    grass.color.copy(bg.clone().lerp(new THREE.Color("#4f8f4f"), day ? 0.4 : 0.22));
+    grass.color.copy(bg.clone().lerp(new THREE.Color("#4f8f4f"), 0.4 - 0.18 * dark));
     trunk.color.copy(bg.clone().lerp(new THREE.Color("#6b5641"), 0.55));
-    leaf.color.copy(bg.clone().lerp(new THREE.Color("#3f7a4a"), day ? 0.65 : 0.4));
+    leaf.color.copy(bg.clone().lerp(new THREE.Color("#3f7a4a"), 0.65 - 0.25 * dark));
     planeMat.color.copy(bg.clone().lerp(new THREE.Color(0xffffff), 0.8));
     accentMat.color.copy(accent);
     accentMat.emissive.copy(accent);
-    accentMat.emissiveIntensity = day ? 0 : 0.4;
-    runwayLights.visible = !day;
+    accentMat.emissiveIntensity = 0.4 * dark;
+    runwayLights.visible = dark > 0;
     klia.draw(hex(text), hex(accent));
     sepang.draw(hex(text), hex(accent));
   };

@@ -1,7 +1,7 @@
 // Weather-driven hero: weather headline beside the 3D KL skyline, then the live forecast card and the terminal.
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
-import { HEADLINES, iconFor } from "./conditions";
-import { PALETTES } from "./palettes";
+import { KICKERS, headlineFor, iconFor, labelFor } from "./conditions";
+import { minutesOf, phaseAt } from "./phases";
 import { classify, describeCode } from "./useKLWeather";
 import { useWeather } from "./WeatherProvider";
 
@@ -24,7 +24,7 @@ export function useWeatherTermLines() {
       {
         prefix: "✓",
         color: "var(--color-accent-300)",
-        text: `${Math.round(live.temp)}°C, ${what}. ${HEADLINES[cond].kicker.toLowerCase()}`,
+        text: `${Math.round(live.temp)}°C, ${what}. ${KICKERS[cond].toLowerCase()}`,
       },
     ];
   }, [cond, live, simulated]);
@@ -40,7 +40,7 @@ function useKLClock() {
 }
 
 export function WeatherChip() {
-  const { cond, isDay, live } = useWeather();
+  const { cond, phase, live } = useWeather();
   return (
     <span
       className="wx-chip"
@@ -54,15 +54,14 @@ export function WeatherChip() {
         fontFamily: "ui-monospace, 'SF Mono', Menlo, monospace",
       }}
     >
-      <i className={`ph ${iconFor(cond, isDay)}`} style={{ fontSize: 17, color: "var(--color-accent)" }} />
+      <i className={`ph ${iconFor(cond, phase)}`} style={{ fontSize: 17, color: "var(--color-accent)" }} />
       {live ? `${Math.round(live.temp)}° KL` : "KL"}
     </span>
   );
 }
 
 function Pitch({ openToWork }: { openToWork: boolean }) {
-  const { cond, isDay, pending } = useWeather();
-  const h = HEADLINES[cond];
+  const { cond, phase, pending } = useWeather();
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 20 }}>
       {openToWork && (
@@ -94,7 +93,7 @@ function Pitch({ openToWork }: { openToWork: boolean }) {
           </>
         ) : (
           <>
-            {isDay ? h.day : h.night} <span style={{ color: "var(--color-accent-300)" }}>{h.kicker}</span>
+            {headlineFor(cond, phase)} <span style={{ color: "var(--color-accent-300)" }}>{KICKERS[cond]}</span>
           </>
         )}
       </h1>
@@ -124,7 +123,7 @@ function Pitch({ openToWork }: { openToWork: boolean }) {
 }
 
 function WeatherCard() {
-  const { cond, isDay, live, simulated } = useWeather();
+  const { cond, phase, live, simulated } = useWeather();
   const clock = useKLClock();
   return (
     <div
@@ -148,7 +147,7 @@ function WeatherCard() {
         </span>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
-        <i className={`ph ${iconFor(cond, isDay)}`} style={{ fontSize: 60, color: "var(--color-accent)" }} />
+        <i className={`ph ${iconFor(cond, phase)}`} style={{ fontSize: 60, color: "var(--color-accent)" }} />
         <div style={{ display: "flex", flexDirection: "column" }}>
           <span
             style={{
@@ -162,7 +161,7 @@ function WeatherCard() {
             {live ? Math.round(live.temp) : "--"}°
           </span>
           <span style={{ fontSize: 14, color: "var(--color-neutral-400)", marginTop: 8 }}>
-            {PALETTES[cond][isDay ? "day" : "night"].label}
+            {labelFor(cond, phase)}
           </span>
         </div>
       </div>
@@ -186,7 +185,7 @@ function WeatherCard() {
               <div key={hr.time} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, fontSize: 12 }}>
                 <span style={{ color: "var(--color-neutral-500)" }}>{hr.time.slice(11, 13)}</span>
                 <i
-                  className={`ph ${iconFor(classify(hr.code, null), hr.isDay)}`}
+                  className={`ph ${iconFor(classify(hr.code, null), phaseAt(minutesOf(hr.time), live.sun))}`}
                   style={{ fontSize: 18, color: "var(--color-accent-300)" }}
                 />
                 <span>{Math.round(hr.temp)}°</span>
@@ -200,7 +199,7 @@ function WeatherCard() {
 }
 
 export function WeatherHero({ openToWork, terminal }: { openToWork: boolean; terminal: React.ReactNode }) {
-  const { cond, isDay } = useWeather();
+  const { cond, phase } = useWeather();
   return (
     <section id="home" style={{ overflow: "hidden" }}>
       <div
@@ -236,7 +235,7 @@ export function WeatherHero({ openToWork, terminal }: { openToWork: boolean; ter
             }}
           >
             <Suspense fallback={null}>
-              <Skyline cond={cond} isDay={isDay} />
+              <Skyline cond={cond} phase={phase} />
             </Suspense>
           </div>
         </div>

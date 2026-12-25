@@ -2,8 +2,14 @@
 // haze. Lightning strikes are broadcast as a "wx:strike" window event so the 3D skyline can strike in sync.
 import { useEffect, useRef, useState } from "react";
 import type { Condition } from "./useKLWeather";
+import { paletteFor } from "./palettes";
+import type { Phase } from "./phases";
 
-export function AtmosphereLayer({ cond, isDay }: { cond: Condition; isDay: boolean }) {
+const STARS: Partial<Record<Phase, number>> = { dusk: 50, night: 160, midnight: 280 };
+
+export function AtmosphereLayer({ cond, phase }: { cond: Condition; phase: Phase }) {
+  const light = paletteFor(cond, phase).mode === "light";
+  const stars = STARS[phase] ?? 0;
   const canvas = useRef<HTMLCanvasElement>(null);
   const [flash, setFlash] = useState(0);
 
@@ -21,7 +27,7 @@ export function AtmosphereLayer({ cond, isDay }: { cond: Condition; isDay: boole
     resize();
     window.addEventListener("resize", resize);
 
-    const n = cond === "storm" ? 420 : cond === "rain" ? 220 : cond === "haze" ? 140 : cond === "clear" ? (isDay ? 40 : 160) : 0;
+    const n = cond === "storm" ? 420 : cond === "rain" ? 220 : cond === "haze" ? 140 : cond === "clear" ? stars || 40 : 0;
     const parts = Array.from({ length: n }, () => ({
       x: Math.random() * w,
       y: Math.random() * h,
@@ -42,13 +48,13 @@ export function AtmosphereLayer({ cond, isDay }: { cond: Condition; isDay: boole
             q.x = Math.random() * w;
           }
           if (q.x > w) q.x -= w;
-          ctx.strokeStyle = `rgba(210,235,255,${0.12 + q.z * 0.22})`;
+          ctx.strokeStyle = `rgba(${light ? "60,90,115" : "210,235,255"},${0.12 + q.z * 0.22})`;
           ctx.lineWidth = q.z * 1.3;
           ctx.beginPath();
           ctx.moveTo(q.x, q.y);
           ctx.lineTo(q.x - speed * slant * 0.9, q.y - speed * 0.9);
           ctx.stroke();
-        } else if (cond === "clear" && !isDay) {
+        } else if (cond === "clear" && stars) {
           const a = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(t / 900 + q.p));
           ctx.fillStyle = `rgba(255,248,220,${a * q.z})`;
           ctx.fillRect(q.x, q.y * 0.7, q.z * 1.8, q.z * 1.8);
@@ -86,12 +92,22 @@ export function AtmosphereLayer({ cond, isDay }: { cond: Condition; isDay: boole
       clearTimeout(strike);
       window.removeEventListener("resize", resize);
     };
-  }, [cond, isDay]);
+  }, [cond, light, stars]);
 
   const layer: React.CSSProperties = { position: "fixed", inset: 0, pointerEvents: "none", zIndex: 0 };
   return (
     <>
-      {cond === "clear" && isDay && (
+      {(phase === "dawn" || phase === "dusk") && cond !== "haze" && (
+        // the sun on the horizon: rose at dawn, orange at dusk, mostly hidden behind rain clouds
+        <div
+          style={{
+            ...layer,
+            background: `linear-gradient(to top, ${phase === "dawn" ? "oklch(0.86 0.11 45 / .6)" : "oklch(0.6 0.17 40 / .5)"}, transparent 55%)`,
+            opacity: cond === "clear" ? 1 : cond === "cloudy" ? 0.6 : 0.3,
+          }}
+        />
+      )}
+      {cond === "clear" && (phase === "morning" || phase === "afternoon") && (
         <div
           style={{
             ...layer,
@@ -106,7 +122,7 @@ export function AtmosphereLayer({ cond, isDay }: { cond: Condition; isDay: boole
             key={i}
             style={{
               ...layer,
-              background: `radial-gradient(${520 + i * 140}px 160px at ${20 + i * 30}% ${8 + i * 22}%, color-mix(in oklch, var(--color-text) ${isDay ? 10 : 7}%, transparent), transparent 70%)`,
+              background: `radial-gradient(${520 + i * 140}px 160px at ${20 + i * 30}% ${8 + i * 22}%, color-mix(in oklch, var(--color-text) ${light ? 10 : 7}%, transparent), transparent 70%)`,
               filter: "blur(18px)",
               animation: `wx-drift ${50 + i * 17}s ease-in-out ${-i * 9}s infinite alternate`,
             }}

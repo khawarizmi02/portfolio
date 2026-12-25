@@ -92,7 +92,7 @@ function glow(size: number) {
 }
 
 export default function StackScene({ mode, active }: { mode: "explode" | "trace"; active: LayerKey | null }) {
-  const { cond, isDay } = useWeather();
+  const { cond, phase } = useWeather();
   const activeRef = useRef(active);
   useEffect(() => {
     activeRef.current = active;
@@ -211,7 +211,7 @@ export default function StackScene({ mode, active }: { mode: "explode" | "trace"
         camera.lookAt(0, -0.1, 0);
       },
     };
-  }, `${cond}-${isDay}`);
+  }, `${cond}-${phase}`);
 
   return <div ref={host} style={{ width: "100%", height: "100%" }} aria-hidden />;
 }

@@ -1,0 +1,46 @@
+# Petronas Twin Towers, in metres, Z-up (Sculta's glTF export turns it Y-up).
+# Real heights: 452 m to the tip of the pinnacle, skybridge at floors 41–42.
+# Export with every part (scene: true) to public/models/petronas.glb, then: python3 models/slim-glb.py public/models/petronas.glb
+#
+# Material slots are placeholders. The page recolours them from the live palette:
+#   steel  – stainless sunshade bands, setback ledges, pinnacle rings, skybridge and its legs
+#   lights – the glass core between the bands; lit after dark
+#   tip    – the needle on top of each pinnacle
+#   anchor – tiny markers for the night glows; the loader reads their positions and drops the meshes
+
+# Floor plan: two squares rotated 45° (an 8-point star), with rounded lobes filling the inner corners.
+# 32 points on a unit radius: the star point, then three points around the lobe in each 45° sector.
+_U = [((1 - min(i % 4, 1) * (0.11 + 0.07 * abs(i % 4 - 2))) * cos(((i // 4) * 45 + min(i % 4, 1) * (22.5 + (i % 4 - 2) * 13.5)) * pi / 180), (1 - min(i % 4, 1) * (0.11 + 0.07 * abs(i % 4 - 2))) * sin(((i // 4) * 45 + min(i % 4, 1) * (22.5 + (i % 4 - 2) * 13.5)) * pi / 180)) for i in range(32)]
+def tier(R, a, b) = extrude2d(_U, a, b) | scale(R, R, 1)
+
+# Tower centres sit 52 m either side of the middle, leaving the 58 m skybridge between the facades.
+X = 52
+
+# glass core: the main shaft to floor 60, then the setbacks that step in towards the pinnacle
+_core = [tier(22.2, 0, 250), tier(20.2, 250, 300), tier(17.8, 300, 336), tier(14.9, 336, 354), tier(12, 354, 366), tier(9, 366, 378)]
+# steel sunshade bands up the shaft (the one at 174 m lines up with the skybridge), and a ledge at every setback
+_bands = [tier(23, 22 + i * 38, 25 + i * 38) for i in range(6)]
+_ledges = [tier(23.6, 247, 251), tier(21.4, 297, 301), tier(19, 333, 337), tier(16, 351, 355), tier(13, 363, 367), tier(10, 375, 379)]
+# pinnacle: stacked rings and a ball on a tapering mast, then the needle
+_mast = cone(3.4, 1.2, 40, segs=8, z0=378)
+_rings = [torus(4.6, 1.1, segs=8, rings=3, at=(0, 0, 384)), torus(3.7, 0.9, segs=8, rings=3, at=(0, 0, 390)), torus(2.9, 0.8, segs=8, rings=3, at=(0, 0, 396))]
+_ball = sphere(2.3, segs=8, rings=5, at=(0, 0, 405))
+_needle = cone(1.1, 0.15, 36, segs=6, z0=416)
+
+_steelT = _bands + _ledges + [_mast] + _rings + [_ball]
+steel = [t | move(-X, 0, 0) for t in _steelT] + [t | move(X, 0, 0) for t in _steelT] | mat("steel", color=(0.78, 0.8, 0.84), metallic=0.6, roughness=0.35)
+lights = [t | move(-X, 0, 0) for t in _core] + [t | move(X, 0, 0) for t in _core] | mat("lights", color=(0.35, 0.42, 0.52), roughness=0.3)
+tip = [_needle | move(-X, 0, 0), _needle | move(X, 0, 0)] | mat("tip", color=(0.9, 0.9, 0.92))
+
+# skybridge at floors 41–42, a glass ribbon along it, and the inverted-V legs from floor 29 meeting under its middle
+bridge = box(60, 9, 8, at=(0, 0, 174)) | mat("steel", color=(0.78, 0.8, 0.84), metallic=0.6, roughness=0.35)
+bridgeGlass = box(60.4, 9.4, 3, at=(0, 0, 174)) | mat("lights", color=(0.35, 0.42, 0.52), roughness=0.3)
+legs = [tube([(-30, 0, 122), (0, 0, 168)], r=1.1), tube([(30, 0, 122), (0, 0, 168)], r=1.1), sphere(2, segs=8, rings=5, at=(0, 0, 169))] | mat("steel", color=(0.78, 0.8, 0.84), metallic=0.6, roughness=0.35)
+
+# glow anchors (crown = top of the setbacks, tip = top of the needle)
+anchor_crown_L = box(0.5, 0.5, 0.5, at=(-X, 0, 380)) | mat("anchor")
+anchor_crown_R = box(0.5, 0.5, 0.5, at=(X, 0, 380)) | mat("anchor")
+anchor_tip_L = box(0.5, 0.5, 0.5, at=(-X, 0, 452)) | mat("anchor")
+anchor_tip_R = box(0.5, 0.5, 0.5, at=(X, 0, 452)) | mat("anchor")
+# each node's origin at its own centre, so an anchor's node position is the point itself
+pivot("center")

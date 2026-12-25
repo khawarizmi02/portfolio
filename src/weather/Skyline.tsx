@@ -4,7 +4,9 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import type { Condition } from "./useKLWeather";
+import { DARKNESS, type Phase } from "./phases";
 import { buildSouth } from "./southScene";
+import { loadLandmark } from "./landmark";
 
 // hero      – the original framing beside the headline
 // panorama  – wide, low strip for the footer, showing KLIA and Sepang instead of the city centre
@@ -25,242 +27,23 @@ function cssColor(varName: string) {
 }
 
 /* ── geometry ── */
-// Petronas floor plan: two overlaid squares → 8-point star, extruded into one tier.
-function starTier(r: number, h: number) {
-  const shape = new THREE.Shape();
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    const rr = i % 2 === 0 ? r : r * 0.8;
-    const x = Math.cos(a) * rr,
-      y = Math.sin(a) * rr;
-    if (i === 0) shape.moveTo(x, y);
-    else shape.lineTo(x, y);
-  }
-  const g = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
-  g.rotateX(-Math.PI / 2);
-  return g;
-}
-
-function petronasTower(mat: THREE.Material, tipMat: THREE.Material) {
-  const tower = new THREE.Group();
-  const tiers = [
-    [0.55, 1.6],
-    [0.5, 0.9],
-    [0.45, 0.6],
-    [0.4, 0.45],
-    [0.34, 0.35],
-    [0.27, 0.3],
-    [0.2, 0.25],
-    [0.13, 0.25],
-  ];
-  let y = 0;
-  for (const [r, h] of tiers) {
-    const m = new THREE.Mesh(starTier(r, h), mat);
-    m.position.y = y;
-    tower.add(m);
-    y += h;
-  }
-  const spire = new THREE.Mesh(new THREE.ConeGeometry(0.045, 1.2, 6), tipMat);
-  spire.position.y = y + 0.6;
-  tower.add(spire);
-  tower.userData.tip = new THREE.Vector3(0, y + 1.2, 0);
-  return tower;
-}
-
-function menaraKL(mat: THREE.Material, shaftMat: THREE.Material, podMat: THREE.Material, tipMat: THREE.Material) {
+// Merdeka 118's model is turned in plan; this faces it the way it's seen from Dataran Merdeka (radians about Y)
+const MERDEKA_TURN = 0;
+// Menara KL stands on Bukit Nanas. The hill stays in code; the tower is a Sculta model loaded onto its top.
+const NANAS_TOP = 0.42;
+function bukitNanas(mat: THREE.Material) {
   const g = new THREE.Group();
   const hill = new THREE.Mesh(new THREE.SphereGeometry(1.3, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat);
   hill.scale.y = 0.35;
   g.add(hill);
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.17, 3.6, 10), shaftMat);
-  shaft.position.y = 0.4 + 1.8;
-  g.add(shaft);
-  const profile = [
-    [0.1, 0],
-    [0.28, 0.08],
-    [0.42, 0.25],
-    [0.44, 0.38],
-    [0.34, 0.5],
-    [0.16, 0.6],
-    [0.1, 0.62],
-  ].map(([x, y]) => new THREE.Vector2(x, y));
-  const pod = new THREE.Mesh(new THREE.LatheGeometry(profile, 14), podMat);
-  pod.position.y = 3.85;
-  g.add(pod);
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.035, 1.5, 5), tipMat);
-  mast.position.y = 4.47 + 0.75;
-  g.add(mast);
-  g.userData.tip = new THREE.Vector3(0, 5.97, 0);
+  // lightning target (moved onto the model's own anchor once it loads)
+  g.userData.tip = new THREE.Vector3(0, 5.9, 0);
   return g;
 }
 
-// Merdeka 118: a slim glass shaft of three stacked segments. Alternate rings are rotated half a step and
-// pushed in or out, so every segment is a band of big triangular facets (the songket diamonds) and the
-// silhouette kinks slightly where they meet. The roof is cut on a slant and the spire rises off its high edge.
-function merdeka118(glassMat: THREE.Material, tipMat: THREE.Material) {
-  const g = new THREE.Group();
-  const S = 6,
-    H = 6.2;
-  // [height fraction, radius, sideways drift]
-  const rings = [
-    [0, 0.6, 0],
-    [0.34, 0.64, -0.03],
-    [0.64, 0.56, 0.03],
-    [0.88, 0.58, -0.02],
-  ];
-  const SLANT = 0.55; // how much higher the roof is at its -x edge
-  const ring = (k: number) => {
-    const [t, r, dx] = rings[k];
-    return Array.from({ length: S }, (_, i) => {
-      const a = ((i + (k % 2) * 0.5) / S) * Math.PI * 2 + Math.PI;
-      const x = Math.cos(a) * r,
-        z = Math.sin(a) * r * 0.85;
-      // the top ring follows the slanted roof
-      const y = k === rings.length - 1 ? t * H + ((-x / r + 1) / 2) * SLANT : t * H;
-      return new THREE.Vector3(x + dx, y, z);
-    });
-  };
-  const pos: number[] = [];
-  const push = (...vs: THREE.Vector3[]) => vs.forEach((v) => pos.push(v.x, v.y, v.z));
-  for (let k = 0; k < rings.length - 1; k++) {
-    const A = ring(k),
-      B = ring(k + 1);
-    for (let i = 0; i < S; i++) {
-      const a0 = A[i],
-        a1 = A[(i + 1) % S],
-        b0 = B[i],
-        b1 = B[(i + 1) % S];
-      // even rings sit half a step behind the next: pick the diagonal that follows the shift
-      if (k % 2 === 0) push(a0, b0, a1, a1, b0, b1);
-      else push(a0, b0, b1, a0, b1, a1);
-    }
-  }
-  // slanted roof: fan from the centre of the top ring
-  const top = ring(rings.length - 1);
-  const c = top.reduce((m, v) => m.add(v), new THREE.Vector3()).divideScalar(S);
-  for (let i = 0; i < S; i++) push(c, top[(i + 1) % S], top[i]);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  geo.computeVertexNormals();
-  const body = new THREE.Mesh(geo, glassMat);
-  (body.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
-  g.add(body);
-  // spire: a thin faceted needle continuing the high edge of the roof
-  const high = top.reduce((m, v) => (v.y > m.y ? v : m));
-  const base = high.clone().lerp(c, 0.35);
-  const SPIRE = 1.9;
-  const spire = new THREE.Mesh(new THREE.ConeGeometry(0.06, SPIRE, 4), tipMat);
-  spire.position.set(base.x, base.y + SPIRE / 2 - 0.05, base.z);
-  g.add(spire);
-  g.userData.tip = new THREE.Vector3(base.x, base.y + SPIRE, base.z);
-  g.userData.crown = base;
-  return g;
-}
-
-// Sultan Abdul Samad Building on Dataran Merdeka: a long arcaded block under a red tile roof, the clock
-// tower in the middle and an onion-domed tower at each end. Not to scale; it sits in the foreground.
-function archTexture() {
-  const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 64;
-  const x = c.getContext("2d")!;
-  x.fillStyle = "#fff";
-  x.fillRect(0, 0, 256, 64);
-  x.fillStyle = "#3a3a3a";
-  // two storeys of horseshoe arches
-  for (const [y0, h] of [
-    [8, 20],
-    [38, 22],
-  ])
-    for (let i = 0; i < 16; i++) {
-      const cx = 8 + i * 16;
-      x.beginPath();
-      x.moveTo(cx - 5, y0 + h);
-      x.lineTo(cx - 5, y0 + 5);
-      x.arc(cx, y0 + 5, 5, Math.PI, 0);
-      x.lineTo(cx + 5, y0 + h);
-      x.fill();
-    }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = THREE.RepeatWrapping;
-  return t;
-}
-
-function onionDome(r: number, mat: THREE.Material, tipMat: THREE.Material) {
-  const g = new THREE.Group();
-  const profile = [
-    [r * 0.95, 0],
-    [r * 1.05, r * 0.25],
-    [r * 0.95, r * 0.6],
-    [r * 0.6, r * 0.95],
-    [r * 0.2, r * 1.2],
-    [0.001, r * 1.3],
-  ].map(([px, py]) => new THREE.Vector2(px, py));
-  g.add(new THREE.Mesh(new THREE.LatheGeometry(profile, 10), mat));
-  const finial = new THREE.Mesh(new THREE.ConeGeometry(r * 0.12, r * 0.8, 5), tipMat);
-  finial.position.y = r * 1.6;
-  g.add(finial);
-  return g;
-}
-
-function sultanAbdulSamad(
-  wallMat: THREE.Material,
-  facadeMat: THREE.Material,
-  roofMat: THREE.Material,
-  domeMat: THREE.Material,
-  tipMat: THREE.Material,
-) {
-  const g = new THREE.Group();
-  const L = 3.6,
-    D = 0.7,
-    WH = 0.6;
-  // facade texture on the front face only (+z is index 4 of a box's material array)
-  const block = new THREE.Mesh(new THREE.BoxGeometry(L, WH, D), [
-    wallMat,
-    wallMat,
-    wallMat,
-    wallMat,
-    facadeMat,
-    wallMat,
-  ]);
-  block.position.y = WH / 2;
-  // hipped tile roof: a box tapered in towards the ridge
-  const roofGeo = new THREE.CylinderGeometry(Math.SQRT1_2, 1, 1, 4, 1);
-  roofGeo.rotateY(Math.PI / 4);
-  const roof = new THREE.Mesh(roofGeo, roofMat);
-  roof.scale.set((L * 0.98) / Math.SQRT2, 0.16, (D * 0.95) / Math.SQRT2);
-  roof.position.y = WH + 0.08;
-  g.add(block, roof);
-
-  // clock tower: square shaft, belfry, clock drum, dome
-  const tower = new THREE.Group();
-  const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.35, 0.4), wallMat);
-  shaft.position.y = 0.675;
-  const belfry = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.32, 0.34), facadeMat);
-  belfry.position.y = 1.51;
-  const clock = new THREE.Mesh(new THREE.CircleGeometry(0.09, 12), tipMat);
-  clock.position.set(0, 1.12, 0.201);
-  const dome = onionDome(0.19, domeMat, tipMat);
-  dome.position.y = 1.67;
-  tower.add(shaft, belfry, clock, dome);
-  tower.position.z = D / 2 - 0.12;
-  g.add(tower);
-
-  // end towers
-  for (const s of [-1, 1]) {
-    const t = new THREE.Group();
-    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.95, 8), wallMat);
-    drum.position.y = 0.475;
-    const d = onionDome(0.22, domeMat, tipMat);
-    d.position.y = 0.95;
-    t.add(drum, d);
-    t.position.set(s * (L / 2 - 0.1), 0, D / 2 - 0.15);
-    g.add(t);
-  }
-  g.userData.tip = new THREE.Vector3(0, 2.15, tower.position.z);
-  return g;
-}
+// Sultan Abdul Samad Building sits in the foreground on Dataran Merdeka, drawn larger than the shared scale so its
+// arcades and domes still read next to the towers.
+const SAS_ENLARGE = 2.4;
 
 // Placeholder low-poly person, ~1 unit tall, facing -z (toward the city).
 function figure(mat: THREE.Material, accentMat: THREE.Material) {
@@ -337,33 +120,62 @@ type Recipe = {
   clouds: "none" | "light" | "dark" | "storm";
   rain: number;
 };
-function recipe(cond: Condition, isDay: boolean): Recipe {
-  const night = !isDay;
+function baseRecipe(cond: Condition, night: boolean): Recipe {
   switch (cond) {
     case "clear":
-      return isDay
+      return !night
         ? { hemi: 1.1, sun: 2.4, sunColor: "#ffd49a", sunPos: [6, 9, 5], fog: 0.035, windows: 0, clouds: "none", rain: 0 }
         : { hemi: 0.45, sun: 0.7, sunColor: "#b9c8ff", sunPos: [-5, 8, 4], fog: 0.03, windows: 1, clouds: "none", rain: 0 };
     case "cloudy":
       return { hemi: night ? 0.45 : 1.0, sun: night ? 0.2 : 0.5, sunColor: "#dfe6ef", sunPos: [3, 9, 6], fog: 0.05, windows: night ? 1 : 0.15, clouds: "light", rain: 0 };
     case "rain":
-      return { hemi: night ? 0.4 : 0.7, sun: 0.2, sunColor: "#cfe8e8", sunPos: [2, 9, 6], fog: 0.06, windows: night ? 1 : 0.4, clouds: "dark", rain: 500 };
+      return { hemi: night ? 0.4 : 1.5, sun: night ? 0.2 : 0.7, sunColor: "#cfe8e8", sunPos: [2, 9, 6], fog: 0.06, windows: night ? 1 : 0.4, clouds: "dark", rain: 500 };
     case "storm":
-      return { hemi: night ? 0.3 : 0.45, sun: 0.12, sunColor: "#c9c0ff", sunPos: [2, 9, 6], fog: 0.06, windows: night ? 1 : 0.55, clouds: "storm", rain: 900 };
+      return { hemi: night ? 0.3 : 1.25, sun: night ? 0.12 : 0.55, sunColor: "#c9c0ff", sunPos: [2, 9, 6], fog: 0.06, windows: night ? 1 : 0.55, clouds: "storm", rain: 900 };
     case "haze":
       return { hemi: night ? 0.5 : 0.5, sun: night ? 0.2 : 0.35, sunColor: "#ffcf8a", sunPos: [5, 6, 5], fog: 0.05, windows: night ? 0.8 : 0, clouds: "none", rain: 0 };
   }
 }
 
-export default function Skyline({ cond, isDay, view = "hero" }: { cond: Condition; isDay: boolean; view?: SkylineView }) {
+// Day and night recipes blended by how dark the phase is, with a low coloured sun at dawn and dusk.
+function recipe(cond: Condition, phase: Phase): Recipe {
+  const day = baseRecipe(cond, false),
+    night = baseRecipe(cond, true),
+    dark = DARKNESS[phase];
+  const at = (a: number, b: number) => a + (b - a) * dark;
+  const r: Recipe = {
+    ...(dark < 0.5 ? day : night),
+    hemi: at(day.hemi, night.hemi),
+    sun: at(day.sun, night.sun),
+    fog: at(day.fog, night.fog),
+    windows: at(day.windows, night.windows),
+  };
+  if (phase === "dawn" || phase === "dusk") {
+    // rises on one side of the city, sets on the other; clouds and rain mute it
+    r.sunPos = phase === "dawn" ? [8, 2.5, 4] : [-8, 2, 4];
+    r.sunColor = phase === "dawn" ? "#ffb08a" : "#ff8a4c";
+    r.sun = cond === "clear" ? 2.2 : Math.max(r.sun, 0.7);
+  }
+  // most of the city has gone to bed
+  if (phase === "midnight") {
+    r.windows *= 0.45;
+    r.hemi *= 0.8;
+  }
+  return r;
+}
+
+export default function Skyline({ cond, phase, view = "hero" }: { cond: Condition; phase: Phase; view?: SkylineView }) {
   const host = useRef<HTMLDivElement>(null);
-  const applyRef = useRef<(c: Condition, d: boolean) => void>(() => {});
+  const applyRef = useRef<(c: Condition, p: Phase) => void>(() => {});
 
   useEffect(() => {
     const el = host.current!;
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    // hidden until the landmarks have loaded, then faded in
+    renderer.domElement.style.opacity = "0";
+    renderer.domElement.style.transition = "opacity 0.6s ease";
     el.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -378,7 +190,7 @@ export default function Skyline({ cond, isDay, view = "hero" }: { cond: Conditio
 
     const bodyMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.85 });
     const steelMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.35, metalness: 0.6 });
-    const tipMat = new THREE.MeshStandardMaterial({ flatShading: true, emissiveIntensity: 0 });
+    const tipMat = new THREE.MeshStandardMaterial({ flatShading: true, emissiveIntensity: 0, side: THREE.DoubleSide });
     const winTex = windowTexture();
     const fillerMat = new THREE.MeshStandardMaterial({
       flatShading: true,
@@ -389,44 +201,46 @@ export default function Skyline({ cond, isDay, view = "hero" }: { cond: Conditio
     });
     const groundMat = new THREE.MeshStandardMaterial({ roughness: 1 });
 
-    // landmarks
-    const twinL = petronasTower(steelMat, tipMat);
-    const twinR = petronasTower(steelMat, tipMat);
-    twinL.position.x = -0.85;
-    twinR.position.x = 0.85;
-    const bridge = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.1, 0.18), steelMat);
-    bridge.position.y = 2.25;
-    const legs = [-1, 1].map((s) => {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.0, 4), steelMat);
-      leg.position.set(s * 0.32, 1.85, 0);
-      leg.rotation.z = s * 0.75;
-      return leg;
-    });
+    // landmarks. Those modelled in Sculta load as .glb; the canvas stays hidden until they're in (see fade-in below).
+    const landmarkLoads: Promise<unknown>[] = [];
+    // Sculta models are in metres. Petronas is 452 m to the tip → 5.9 units; every landmark shares the scale, so
+    // their real heights stay in proportion (Merdeka 118 comes out about 1.45× taller).
+    const METRES = 5.9 / 452;
+    const klccLightsMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.3, metalness: 0.2 });
     const klcc = new THREE.Group();
-    klcc.add(twinL, twinR, bridge, ...legs);
+    // lightning target: the east tower's needle (moved onto the model's own anchor once it loads)
+    const twinR = new THREE.Object3D();
+    twinR.position.set(0.68, 5.9, 0);
+    twinR.userData.tip = new THREE.Vector3();
+    klcc.add(twinR);
+    // Menara KL: white shaft and pod rims, a terracotta flare under the pod, dark glass bands that light up at night
     const klShaftMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.6 });
-    const klPodMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.4, metalness: 0.3 });
-    const menara = menaraKL(bodyMat, klShaftMat, klPodMat, tipMat);
+    const klPodMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.4, metalness: 0.2 });
+    const klFlareMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.7 });
+    const klGlassMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.3, metalness: 0.3 });
+    const menara = bukitNanas(bodyMat);
     menara.position.set(3.6, 0, -2.2);
-    const glassMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.25, metalness: 0.55 });
-    const merdeka = merdeka118(glassMat, tipMat);
+    // Merdeka 118: a faceted glass shell with neon bars along its folds. The bars are open-ended, so the materials
+    // draw both sides.
+    const glassMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.25, metalness: 0.55, side: THREE.DoubleSide });
+    const merdekaNeonMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.4, side: THREE.DoubleSide });
+    const merdeka = new THREE.Group();
     merdeka.position.set(-3.3, 0, -5);
+    merdeka.rotation.y = MERDEKA_TURN;
+    // lightning target and crown glow (moved onto the model's own anchors once it loads)
+    merdeka.userData.tip = new THREE.Vector3(0, 8.55, 0);
+    // Sultan Abdul Samad: brick and cream plaster, red tiles, copper domes; the verandahs and clock light up at night
     const sasWallMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.9 });
-    const arches = archTexture();
-    arches.repeat.x = 2;
-    const sasFacadeMat = new THREE.MeshStandardMaterial({
-      flatShading: true,
-      roughness: 0.9,
-      map: arches,
-      emissive: 0xffffff,
-      emissiveMap: arches,
-      emissiveIntensity: 0,
-    });
+    const sasTrimMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.8 });
+    const sasLightsMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.6 });
+    const sasClockMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.4 });
     const sasRoofMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.8 });
     const sasDomeMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.45, metalness: 0.5 });
-    const sas = sultanAbdulSamad(sasWallMat, sasFacadeMat, sasRoofMat, sasDomeMat, tipMat);
-    sas.position.set(-0.6, 0, 2.9);
+    const sas = new THREE.Group();
+    sas.position.set(0.08, 0, 2.9);
     sas.rotation.y = 0.12;
+    // lightning target (moved onto the model's own anchor once it loads)
+    sas.userData.tip = new THREE.Vector3(0, 1.3, 0);
     // the footer views trade the city centre for KLIA and Sepang
     const south = view === "panorama" || view === "flyover" ? buildSouth(glowSprite) : null;
     if (south) scene.add(south.group);
@@ -438,19 +252,72 @@ export default function Skyline({ cond, isDay, view = "hero" }: { cond: Conditio
       glowSprite(new THREE.Color("#e6eeff"), 1.6),
       glowSprite(new THREE.Color("#b9c6ff"), 1.5),
       glowSprite(new THREE.Color("#cfe2ff"), 1.4),
-      glowSprite(new THREE.Color("#ffd9a0"), 1.2),
+      glowSprite(new THREE.Color("#ffd9a0"), 0.5),
     ];
-    glows[0].position.set(-0.85, 4.9, 0.1);
-    glows[1].position.set(0.85, 4.9, 0.1);
     glows[2].position.set(3.6, 4.15, -2.1);
-    merdeka.updateMatrixWorld();
-    sas.updateMatrixWorld();
-    glows[3].position.copy(merdeka.localToWorld(merdeka.userData.crown.clone()));
-    glows[4].position.copy(sas.localToWorld(new THREE.Vector3(0, 1.9, 0.3)));
+    glows[3].position.set(-3.3, 7, -5);
+    glows[4].position.set(0.08, 0.95, 3.2);
+    let disposed = false;
+    if (!south)
+      landmarkLoads.push(
+        loadLandmark("/models/petronas.glb", METRES, { steel: steelMat, lights: klccLightsMat, tip: tipMat }).then(
+          ({ group, anchors }) => {
+            if (disposed) return;
+            klcc.add(group);
+            // klcc sits at the origin, so the anchors are already in world space
+            glows[0].position.copy(anchors.crown_L);
+            glows[1].position.copy(anchors.crown_R);
+            twinR.position.copy(anchors.tip_R);
+          },
+        ),
+        loadLandmark("/models/menara_kl.glb", METRES, {
+          concrete: klShaftMat,
+          pod: klPodMat,
+          flare: klFlareMat,
+          lights: klGlassMat,
+          tip: tipMat,
+        }).then(({ group, anchors }) => {
+          if (disposed) return;
+          group.position.y = NANAS_TOP;
+          menara.add(group);
+          menara.userData.tip = anchors.tip.clone().add(group.position);
+          menara.updateMatrixWorld();
+          glows[2].position.copy(menara.localToWorld(anchors.crown.clone().add(group.position)));
+        }),
+        loadLandmark("/models/merdeka118.glb", METRES, { glass: glassMat, lights: merdekaNeonMat, tip: tipMat }).then(
+          ({ group, anchors }) => {
+            if (disposed) return;
+            merdeka.add(group);
+            merdeka.userData.tip = anchors.tip;
+            merdeka.updateMatrixWorld();
+            glows[3].position.copy(merdeka.localToWorld(anchors.crown.clone()));
+          },
+        ),
+        loadLandmark("/models/sultan_abdul_samad.glb", METRES * SAS_ENLARGE, {
+          wall: sasWallMat,
+          trim: sasTrimMat,
+          lights: sasLightsMat,
+          clock: sasClockMat,
+          roof: sasRoofMat,
+          dome: sasDomeMat,
+          tip: tipMat,
+        }).then(({ group, anchors }) => {
+          if (disposed) return;
+          sas.add(group);
+          sas.userData.tip = anchors.tip;
+          sas.updateMatrixWorld();
+          glows[4].position.copy(sas.localToWorld(anchors.crown.clone()));
+        }),
+      );
     if (south) glows.splice(0, glows.length, ...south.glows);
+    // show the scene once every landmark is in; a failed load still reveals the rest of the city
+    Promise.allSettled(landmarkLoads).then((results) => {
+      if (disposed) return;
+      results.forEach((r) => r.status === "rejected" && console.warn("landmark failed to load", r.reason));
+      renderer.domElement.style.opacity = "1";
+    });
     // dev only: sliders for the hand-placed pieces of the footer scene (lil-gui loads on demand)
     let gui: { destroy(): void } | null = null;
-    let disposed = false;
     if (south && import.meta.env.DEV)
       import("lil-gui").then(({ default: GUI }) => {
         if (disposed) return;
@@ -577,11 +444,12 @@ export default function Skyline({ cond, isDay, view = "hero" }: { cond: Conditio
     };
     window.addEventListener("wx:strike", strike);
 
-    let state = recipe("cloudy", true);
+    let state = recipe("cloudy", "afternoon");
     let mode: Condition = "cloudy";
-    const apply = (c: Condition, day: boolean) => {
+    const apply = (c: Condition, p: Phase) => {
       mode = c;
-      state = recipe(c, day);
+      state = recipe(c, p);
+      const dark = DARKNESS[p];
       const bg = cssColor("--color-bg"),
         text = cssColor("--color-text"),
         accent = cssColor("--color-accent");
@@ -598,44 +466,64 @@ export default function Skyline({ cond, isDay, view = "hero" }: { cond: Conditio
       const k = c === "haze" ? 1.7 : 1;
       bodyMat.color.copy(bg.clone().lerp(text, 0.28 * k));
       steelMat.color.copy(bg.clone().lerp(text, Math.min(0.62 * k, 0.8)));
+      // Petronas: steel bands and ledges over a glass core that lights up after dark
+      klccLightsMat.color.copy(bg.clone().lerp(text, 0.42 * k).lerp(new THREE.Color("#8fb4d8"), 0.2));
+      klccLightsMat.emissive.set("#eef2ff");
+      klccLightsMat.emissiveIntensity = state.windows * 0.85;
       glassMat.color.copy(bg.clone().lerp(text, 0.5 * k).lerp(new THREE.Color("#8fb4d8"), 0.25));
-      klShaftMat.color.copy(bg.clone().lerp(text, 0.32 * k));
-      klPodMat.color.copy(bg.clone().lerp(text, 0.5 * k));
+      klShaftMat.color.copy(bg.clone().lerp(text, 0.3 * k).lerp(new THREE.Color("#f2f2ef"), 0.15));
+      klPodMat.color.copy(bg.clone().lerp(text, 0.38 * k).lerp(new THREE.Color("#f2f2ef"), 0.15));
+      klFlareMat.color.copy(bg.clone().lerp(text, 0.35 * k).lerp(new THREE.Color("#c8724f"), 0.7));
+      klGlassMat.color.copy(text.clone().lerp(new THREE.Color("#2a3340"), 0.4));
       fillerMat.color.copy(bg.clone().lerp(text, 0.18 * k));
       fillerMat.emissiveIntensity = state.windows * 1.4;
       fillerMat.emissive.copy(accent.clone().lerp(new THREE.Color("#ffd9a0"), 0.6));
       tipMat.color.copy(accent);
       tipMat.emissive.copy(accent);
-      tipMat.emissiveIntensity = day ? 0.15 : 1.2;
-      // Petronas glows silver at night
+      tipMat.emissiveIntensity = 0.15 + 1.05 * dark;
       // night: Petronas glows silver, Menara KL's pod lights up, Merdeka's glass catches a cool glow
       steelMat.emissive.set("#dfe7ff");
-      steelMat.emissiveIntensity = day ? 0 : 0.55;
+      steelMat.emissiveIntensity = 0.55 * dark;
       klShaftMat.emissive.set("#cdd6ff");
-      klShaftMat.emissiveIntensity = day ? 0 : 0.25;
-      klPodMat.emissive.copy(accent.clone().lerp(new THREE.Color("#b8c4ff"), 0.55));
-      klPodMat.emissiveIntensity = day ? 0 : 1.1;
+      klShaftMat.emissiveIntensity = 0.25 * dark;
+      klPodMat.emissive.set("#cdd6ff");
+      klPodMat.emissiveIntensity = 0.3 * dark;
+      klGlassMat.emissive.copy(accent.clone().lerp(new THREE.Color("#b8c4ff"), 0.55));
+      klGlassMat.emissiveIntensity = state.windows * 1.5;
       glassMat.emissive.set("#a9c8f0");
-      glassMat.emissiveIntensity = day ? 0 : 0.3;
-      // Sultan Abdul Samad: brick and cream walls, red tiles, copper domes; floodlit warm at night
-      sasWallMat.color.copy(bg.clone().lerp(text, 0.3 * k).lerp(new THREE.Color("#c98b5f"), 0.35));
-      sasFacadeMat.color.copy(bg.clone().lerp(text, 0.4 * k).lerp(new THREE.Color("#e2c9a6"), 0.4));
+      glassMat.emissiveIntensity = 0.2 * dark;
+      // Merdeka's fold lines: pale seams by day, a neon grid after dark
+      merdekaNeonMat.color.copy(bg.clone().lerp(text, 0.75 * k).lerp(new THREE.Color("#dbe8ff"), 0.3));
+      merdekaNeonMat.emissive.copy(accent.clone().lerp(new THREE.Color("#ffffff"), 0.35));
+      merdekaNeonMat.emissiveIntensity = state.windows * 1.6;
+      // Sultan Abdul Samad: floodlit warm at night, with lamplight in the verandahs
+      sasWallMat.color.copy(bg.clone().lerp(text, 0.3 * k).lerp(new THREE.Color("#c98b5f"), 0.4));
+      sasTrimMat.color.copy(bg.clone().lerp(text, 0.5 * k).lerp(new THREE.Color("#ecdcc0"), 0.5));
+      sasLightsMat.color.copy(bg.clone().lerp(new THREE.Color("#2a1d16"), 0.8));
+      sasClockMat.color.copy(text.clone().lerp(new THREE.Color("#fff8e6"), 0.6));
       sasRoofMat.color.copy(bg.clone().lerp(text, 0.25 * k).lerp(new THREE.Color("#a8432e"), 0.5));
       sasDomeMat.color.copy(bg.clone().lerp(text, 0.3 * k).lerp(new THREE.Color("#b5653c"), 0.6));
-      sasFacadeMat.emissive.set("#ffcf8f");
-      sasFacadeMat.emissiveIntensity = day ? 0 : 0.35;
       sasWallMat.emissive.set("#ffb874");
-      sasWallMat.emissiveIntensity = day ? 0 : 0.2;
+      sasWallMat.emissiveIntensity = 0.12 * dark;
+      sasTrimMat.emissive.set("#ffcf8f");
+      sasTrimMat.emissiveIntensity = 0.25 * dark;
+      sasLightsMat.emissive.set("#ffb45e");
+      sasLightsMat.emissiveIntensity = state.windows * 0.9;
+      sasClockMat.emissive.set("#fff0cc");
+      sasClockMat.emissiveIntensity = 0.5 * dark;
       sasDomeMat.emissive.set("#ff9a5a");
-      sasDomeMat.emissiveIntensity = day ? 0 : 0.35;
-      glows.forEach((g) => (g.visible = !day));
-      south?.retheme(bg, text, accent, day, k);
+      sasDomeMat.emissiveIntensity = 0.35 * dark;
+      glows.forEach((g) => {
+        g.visible = dark > 0;
+        g.material.opacity = dark * dark; // barely there at dawn
+      });
+      south?.retheme(bg, text, accent, dark, k);
       groundMat.color.copy(bg.clone().lerp(text, 0.08));
       roofMat.color.copy(bg.clone().lerp(text, 0.22 * k));
       personMat.color.copy(bg.clone().lerp(text, 0.75));
       shirtMat.color.copy(accent);
       shirtMat.emissive.copy(accent);
-      shirtMat.emissiveIntensity = day ? 0 : 0.35;
+      shirtMat.emissiveIntensity = 0.35 * dark;
       cloudMat.color.copy(
         bg.clone().lerp(text, state.clouds === "light" ? 0.55 : state.clouds === "dark" ? 0.32 : 0.22),
       );
@@ -743,8 +631,8 @@ export default function Skyline({ cond, isDay, view = "hero" }: { cond: Conditio
   }, [view]);
 
   useEffect(() => {
-    applyRef.current(cond, isDay);
-  }, [cond, isDay]);
+    applyRef.current(cond, phase);
+  }, [cond, phase]);
 
   return <div ref={host} style={{ width: "100%", height: "100%" }} aria-hidden />;
 }

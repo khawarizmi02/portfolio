@@ -113,7 +113,7 @@ function App(): React.ReactElement {
   const term = useTerminalLines(termLines);
   const reveal = useReveal();
   const fx = use3D();
-  const { cond, isDay } = useWeather();
+  const { cond, phase } = useWeather();
   const [layer, setLayer] = useState<LayerKey | null>(null);
   const tiltIf = (on: boolean, node: React.ReactNode) => (on ? <Tilt>{node}</Tilt> : node);
 
@@ -142,7 +142,7 @@ function App(): React.ReactElement {
       }}
     >
       <Suspense fallback={null}>
-        <Skyline cond={cond} isDay={isDay} view="rooftop" />
+        <Skyline cond={cond} phase={phase} view="rooftop" />
       </Suspense>
       <span className="tag tag-outline" style={{ position: "absolute", left: 14, bottom: 14, background: "var(--color-surface)" }}>
         <i className="ph ph-map-pin" /> KL, right now
@@ -737,7 +737,7 @@ function App(): React.ReactElement {
             }}
           >
             <Suspense fallback={null}>
-              <Skyline key={fx.contact} cond={cond} isDay={isDay} view={fx.contact} />
+              <Skyline key={fx.contact} cond={cond} phase={phase} view={fx.contact} />
             </Suspense>
           </div>
         )}
@@ -775,6 +775,9 @@ function App(): React.ReactElement {
             </div>
             <span style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>© 2026 Khawarizmi Jefri · Kuala Lumpur</span>
           </div>
+          <p style={{ margin: "14px 0 0", fontSize: 11, color: "var(--color-neutral-600)" }}>
+            Merdeka 118 shape referenced from Brady Cloud's 3D Warehouse model.
+          </p>
         </div>
       </footer>
     </div>
