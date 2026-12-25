@@ -117,6 +117,9 @@ function Pitch({ openToWork }: { openToWork: boolean }) {
         <a className="btn btn-secondary" href="#work" style={{ padding: "10px 20px", fontSize: 15 }}>
           See my work
         </a>
+        <a className="btn btn-secondary" href="/khawarizmi-jefri-cv.pdf" download style={{ padding: "10px 20px", fontSize: 15 }}>
+          Download CV <i className="ph ph-download-simple" />
+        </a>
       </div>
     </div>
   );
