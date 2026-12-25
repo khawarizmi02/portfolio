@@ -19,7 +19,7 @@ export function RainSplash({ storm, light }: { storm: boolean; light: boolean })
     const ctx = cv.getContext("2d")!;
     const cards = document.getElementsByClassName("wx-glass"); // live: follows cards as they come and go
     const color = light ? "62,96,124" : "214,234,250";
-    const hitsPerPx = (storm ? 0.075 : 0.045) * (window.innerWidth < 640 ? 0.8 : 1); // per second
+    const hitsPerPx = (storm ? 0.06 : 0.036) * (window.innerWidth < 640 ? 0.8 : 1); // per second
     let bits: Bit[] = [];
     let puddles: Puddle[] = [];
     let raf = 0;

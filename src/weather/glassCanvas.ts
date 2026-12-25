@@ -76,7 +76,7 @@ function fleckSprites() {
 export function rainPainter({ ctx, w, h, textTop }: Pane, storm: boolean): Painter {
   const small = window.innerWidth < 640;
   const beadZone = textTop || h * 0.4; // big beads form over the picture, or near the top of an all-text card
-  const max = Math.min(110, Math.round(((w * beadZone) / 1500) * (storm ? 1.3 : 1) * (small ? 0.6 : 1)));
+  const max = Math.min(82, Math.round(((w * beadZone) / 2000) * (storm ? 1.3 : 1) * (small ? 0.6 : 1)));
   const maxRunners = (storm ? 5 : 3) - (small ? 1 : 0);
   const lean = storm ? 0.22 : 0; // storm wind pushes the water sideways
   let drops: Drop[] = [];
@@ -89,7 +89,7 @@ export function rainPainter({ ctx, w, h, textTop }: Pane, storm: boolean): Paint
   // a few start nearly heavy enough, so water runs soon after the card appears
   for (let i = 0; i < maxRunners; i++) drops.push(bead(rand(w * 0.05, w * 0.95), rand(0, beadZone * 0.5), rand(4, 5.2), rand(0.3, 0.8), 30));
 
-  const maxSpray = Math.min(320, Math.round(((w * h) / 620) * (storm ? 1.3 : 1) * (small ? 0.8 : 1)));
+  const maxSpray = Math.min(215, Math.round(((w * h) / 930) * (storm ? 1.3 : 1) * (small ? 0.8 : 1)));
   const fleck = (age = 0): Fleck => ({
     x: rand(0, w),
     y: rand(0, h),
